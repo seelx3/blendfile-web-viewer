@@ -199,4 +199,19 @@
   });
 
   refresh();
+
+  // ---- オフライン対応(sw.js)
+  //
+  // http: では登録しない。手元のサーバーで開発や検証をするとき、控えの古いファイルが出るのを防ぐため。
+
+  if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data === 'updated' && !message) say('The viewer has been updated. The new version will be used the next time you open it.');
+    });
+    addEventListener('load', () => {
+      const { controller } = navigator.serviceWorker; // 初めて開いたときはない
+      if (controller) controller.postMessage('refresh');
+      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('オフライン対応:', e));
+    });
+  }
 })();
