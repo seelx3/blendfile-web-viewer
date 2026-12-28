@@ -156,6 +156,7 @@
     open: () => $('#picker').click(),
     addTextures: () => $('#pictures').click(),
     wireframe: () => { view.wireframe = flip('wireframe'); view.applyMaterials(); },
+    backs: () => { view.hideBacks = flip('backs'); view.applyMaterials(); },
     bones: () => { view.showBones = flip('bones'); view.toggle(); },
     grid: () => { view.showGrid = flip('grid'); view.toggle(); },
     fit: () => view.fit(),
@@ -185,7 +186,7 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); commands.open(); return; }
     if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=search], select')) return;
     if (event.key === '?') commands.help();
-    const cmd = { f: 'fit', w: 'wireframe', b: 'bones', g: 'grid', p: 'panel' }[event.key.toLowerCase()];
+    const cmd = { f: 'fit', w: 'wireframe', c: 'backs', b: 'bones', g: 'grid', p: 'panel' }[event.key.toLowerCase()];
     if (cmd && scene) commands[cmd]();
   });
 

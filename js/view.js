@@ -37,6 +37,7 @@
       this.showGrid = true;
       this.showBones = false;
       this.wireframe = false;
+      this.hideBacks = false; // true なら、すべてのマテリアルで面の裏側を描かない
       this.mode = 'lit';
       this.items = [];
       this.boneLines = [];
@@ -149,7 +150,7 @@
       const plain = this.mode === 'clay' || !source, lit = this.mode !== 'texture' && !(source?.unlit && !plain);
       const material = lit ? new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }) : new THREE.MeshBasicMaterial();
       material.wireframe = this.wireframe;
-      material.side = source?.culled ? THREE.FrontSide : THREE.DoubleSide;
+      material.side = this.hideBacks || source?.culled ? THREE.FrontSide : THREE.DoubleSide;
       if (plain) material.color.setRGB(0.6, 0.6, 0.6);
       else {
         const { base, alpha, normal, emission, metallic, roughness } = source;

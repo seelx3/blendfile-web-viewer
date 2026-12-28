@@ -13,7 +13,7 @@ Preview Blender `.blend` files in your browser, without installing Blender. It i
 - Open `.blend` files, including compressed ones
 - Show meshes with their materials and textures (packed in the file, or added as separate images)
 - Show the saved pose, and move shape keys with sliders
-- Show or hide objects, bones, the wireframe, and the grid
+- Show or hide objects, back faces, bones, the wireframe, and the grid
 - List what could not be reproduced for each file
 - English and Japanese interface (English by default; switch with "EN / 日本語" at the top right, and your browser remembers the choice)
 
