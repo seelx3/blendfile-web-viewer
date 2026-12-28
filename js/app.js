@@ -1,0 +1,201 @@
+/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。 */
+(function () {
+  'use strict';
+
+  const { t } = I18n;
+  const $ = (selector) => document.querySelector(selector);
+  const view = new View($('#canvas'));
+  const textures = new Map(); // 受け取った画像。小文字のファイル名 → File
+  let scene = null, fileName = '', message = null;
+
+  // ---- 開く
+
+  const isBlend = (file) => /\.blend$/i.test(file.name);
+  const isPicture = (file) => file.type.startsWith('image/') || /\.(tga|psd|dds|exr|hdr|tiff?)$/i.test(file.name);
+  const pause = () => new Promise((resolve) => { requestAnimationFrame(() => setTimeout(resolve)); });
+
+  async function take(files) {
+    const blends = files.filter(isBlend).sort((a, b) => b.lastModified - a.lastModified), pictures = files.filter(isPicture);
+    if (!blends.length && !pictures.length) return say('No .blend file or image was found.');
+    if (!blends.length && !scene) return say('Open a .blend file first, then add its textures.');
+    say(null);
+    $('#busy').hidden = false;
+    await pause(); // 重い処理の前に「読み込み中」を描かせる
+    try {
+      if (blends.length) {
+        const next = Scene.read(await Blend.parse(await blends[0].arrayBuffer()));
+        textures.clear();
+        scene = next;
+        fileName = blends[0].name;
+        view.show(scene);
+      }
+      for (const file of pictures) textures.set(file.name.toLowerCase(), file);
+      await view.loadTextures(textures);
+      refresh();
+      if (blends.length > 1) say('The folder has {0} .blend files. The newest one, "{1}", was opened.', blends.length, fileName);
+      else if (!scene.objects.length) say('This file has no mesh to show.');
+    } catch (e) {
+      if (!(e instanceof Blend.BlendError)) console.error(e);
+      say(...(e instanceof Blend.BlendError ? [e.message, ...e.values] : ['Could not read the file: {0}', e.message]));
+    } finally {
+      $('#busy').hidden = true;
+    }
+  }
+
+  /** ドロップされたフォルダの中身も集める。 */
+  async function dropped(transfer) {
+    const entries = [...transfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+    if (!entries.length) return [...transfer.files];
+    const files = [];
+    const visit = async (entry) => {
+      if (entry.isFile) files.push(await new Promise((resolve, reject) => { entry.file(resolve, reject); }));
+      else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        for (;;) { // 1回で最大100件しか返らない
+          const batch = await new Promise((resolve, reject) => { reader.readEntries(resolve, reject); });
+          if (!batch.length) break;
+          for (const child of batch) await visit(child);
+        }
+      }
+    };
+    for (const entry of entries) await visit(entry);
+    return files;
+  }
+
+  // ---- 表示
+
+  function say(...entry) {
+    message = entry[0] ? entry : null;
+    $('#message').hidden = !message;
+    if (message) $('#message p').textContent = t(...message);
+  }
+
+  const element = (tag, text, ...children) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    node.append(...children);
+    return node;
+  };
+
+  function refresh() {
+    const ready = Boolean(scene);
+    $('#empty').hidden = ready;
+    $('#panel').hidden = !ready || !pressed('panel');
+    for (const node of document.querySelectorAll('[data-needs=scene]')) {
+      node.hidden = !ready;
+    }
+    $('#file').textContent = fileName;
+    document.title = ready ? `${fileName} - Blend File Web Viewer` : 'Blend File Web Viewer';
+    if (message) say(...message);
+    if (!ready) return;
+
+    const triangles = scene.objects.reduce((sum, o) => sum + (view.isVisible(o) ? o.shape.corners.length / 3 : 0), 0);
+    const version = `${Math.floor(scene.version / 100)}.${scene.version % 100}`;
+    $('#summary').textContent = t('Saved by Blender {0}. {1} triangles shown.', version, triangles.toLocaleString(I18n.language));
+
+    $('#notices').hidden = !scene.notices.length;
+    $('#notices ul').replaceChildren(...scene.notices.map((n) => element('li', t(...n))));
+
+    $('#objects ul').replaceChildren(...scene.objects.map((object) => {
+      const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: view.isVisible(object) });
+      box.addEventListener('change', () => { view.setVisible(object, box.checked); refresh(); });
+      return element('li', '', element('label', '', box, element('span', object.name)));
+    }));
+
+    const states = { ok: null, missing: 'Not in the file. Add "{0}".', failed: 'This image format cannot be shown.' };
+    $('#images').hidden = !view.images.size;
+    $('#images ul').replaceChildren(...[...view.images].map(([image, { state }]) => element('li', image.name, ...(states[state] ? [element('small', t(states[state], image.fileName))] : []))));
+    showKeys();
+  }
+
+  /** 同じメッシュを使うオブジェクトはシェイプキーも共有するので、キーの組ごとに1つにまとめる。 */
+  function keySets() {
+    const sets = new Map();
+    for (const object of scene.objects) {
+      if (!object.relativeKeys || object.keys.length < 2 || object.pinned >= 0) continue;
+      if (!sets.has(object.keys)) sets.set(object.keys, []);
+      sets.get(object.keys).push(object);
+    }
+    return sets;
+  }
+
+  let queued = new Set();
+  function redraw(objects) {
+    if (!queued.size) requestAnimationFrame(() => { const list = queued; queued = new Set(); for (const o of list) view.update(o); });
+    for (const o of objects) queued.add(o);
+  }
+
+  function showKeys() {
+    const word = $('#search').value.trim().toLowerCase(), sets = keySets(), out = [];
+    $('#keys').hidden = !sets.size;
+    for (const [keys, objects] of sets) {
+      const rows = keys.slice(1).filter((k) => !k.muted && k.name.toLowerCase().includes(word)).map((key) => {
+        const slider = Object.assign(document.createElement('input'), { type: 'range', min: key.min, max: key.max, step: 0.01 });
+        slider.value = key.value;
+        const output = element('output', key.value.toFixed(2));
+        key.initial ??= key.value;
+        slider.addEventListener('input', () => {
+          key.value = Number(slider.value);
+          output.textContent = key.value.toFixed(2);
+          redraw(objects);
+        });
+        return element('label', '', element('span', key.name), output, slider);
+      });
+      if (rows.length) out.push(element('h3', objects.map((o) => o.name).join(', ')), ...rows);
+    }
+    $('#sliders').replaceChildren(...out);
+  }
+
+  // ---- 操作
+
+  const button = (cmd) => $(`#bar [data-cmd=${cmd}]`);
+  const pressed = (cmd) => button(cmd).getAttribute('aria-pressed') === 'true';
+  const flip = (cmd) => { button(cmd).setAttribute('aria-pressed', String(!pressed(cmd))); return pressed(cmd); };
+
+  const commands = {
+    open: () => $('#picker').click(),
+    addTextures: () => $('#pictures').click(),
+    wireframe: () => { view.wireframe = flip('wireframe'); view.applyMaterials(); },
+    bones: () => { view.showBones = flip('bones'); view.toggle(); },
+    grid: () => { view.showGrid = flip('grid'); view.toggle(); },
+    fit: () => view.fit(),
+    panel: () => { flip('panel'); refresh(); },
+    help: () => $('#help').showModal(),
+  };
+
+  for (const node of document.querySelectorAll('[data-cmd]')) node.addEventListener('click', () => commands[node.dataset.cmd]());
+  for (const id of ['#picker', '#pictures']) {
+    $(id).addEventListener('change', (event) => {
+      const files = [...event.target.files];
+      event.target.value = '';
+      if (files.length) take(files);
+    });
+  }
+  $('#mode').addEventListener('change', (event) => { view.mode = event.target.value; view.applyMaterials(); });
+  $('#search').addEventListener('input', showKeys);
+  $('#resetKeys').addEventListener('click', () => {
+    for (const [keys, objects] of keySets()) { for (const k of keys) k.value = k.initial ?? k.value; redraw(objects); }
+    showKeys();
+  });
+  $('#dismiss').addEventListener('click', () => say(null));
+  for (const node of document.querySelectorAll('[data-language]')) node.addEventListener('click', () => { I18n.set(node.dataset.language); refresh(); });
+
+  addEventListener('keydown', (event) => {
+    if ($('#help').open || !$('#busy').hidden) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); commands.open(); return; }
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=search], select')) return;
+    if (event.key === '?') commands.help();
+    const cmd = { f: 'fit', w: 'wireframe', b: 'bones', g: 'grid', p: 'panel' }[event.key.toLowerCase()];
+    if (cmd && scene) commands[cmd]();
+  });
+
+  addEventListener('dragover', (event) => { event.preventDefault(); document.body.classList.add('dropping'); });
+  addEventListener('dragleave', (event) => { if (!event.relatedTarget) document.body.classList.remove('dropping'); });
+  addEventListener('drop', async (event) => {
+    event.preventDefault();
+    document.body.classList.remove('dropping');
+    if ($('#busy').hidden) take(await dropped(event.dataTransfer));
+  });
+
+  refresh();
+})();

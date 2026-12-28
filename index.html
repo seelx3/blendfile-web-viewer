@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' blob: data: file:">
+<title>Blend File Web Viewer</title>
+<meta name="description" content="An unofficial tool for previewing Blender .blend files in the browser">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#333333">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <button data-cmd="open" title="Ctrl+O">Open</button>
+  <button data-cmd="addTextures" title="You can also drop image files or a folder" data-needs="scene">Add textures</button>
+  <span id="file"></span>
+  <span class="gap"></span>
+  <label data-needs="scene">Display
+    <select id="mode">
+      <option value="lit">Shaded</option>
+      <option value="texture">Texture only</option>
+      <option value="clay">Shape only</option>
+    </select>
+  </label>
+  <button data-cmd="wireframe" title="W" aria-pressed="false" data-needs="scene">Wireframe</button>
+  <button data-cmd="bones" title="B" aria-pressed="false" data-needs="scene">Bones</button>
+  <button data-cmd="grid" title="G" aria-pressed="true" data-needs="scene">Grid</button>
+  <button data-cmd="fit" title="F" data-needs="scene">Fit view</button>
+  <button data-cmd="panel" title="P" aria-pressed="true" aria-controls="panel" data-needs="scene">Details</button>
+  <button data-cmd="help" title="?">Help</button>
+  <div id="language" role="group" aria-label="Language">
+    <button data-language="en" lang="en" title="English" aria-pressed="true">EN</button>
+    <button data-language="ja" lang="ja" title="日本語" aria-pressed="false">日本語</button>
+  </div>
+</header>
+
+<div id="work">
+  <div id="stage"><canvas id="canvas" tabindex="0" aria-label="3D view"></canvas></div>
+  <aside id="panel" aria-label="Details" hidden>
+    <p id="summary"></p>
+    <details id="notices" open><summary>Differences from Blender</summary><ul></ul></details>
+    <details id="objects" open><summary>Objects</summary><ul></ul></details>
+    <details id="keys" open><summary>Shape keys</summary>
+      <div class="tools"><input id="search" type="search" placeholder="Search by name" aria-label="Search by name"><button id="resetKeys">Reset</button></div>
+      <div id="sliders"></div>
+    </details>
+    <details id="images" open><summary>Images</summary><ul></ul></details>
+  </aside>
+</div>
+
+<main id="empty">
+  <p class="name">Blend File Web Viewer</p>
+  <h1>Open a .blend file</h1>
+  <p>Drop a file here, or choose one with the button below. If the textures are separate files, drop the whole folder.</p>
+  <button data-cmd="open" class="primary">Choose a file</button>
+  <p class="note">Everything is processed inside this browser; your files are never uploaded.<br>This is an unofficial tool. It is not affiliated with or endorsed by the Blender Foundation.</p>
+</main>
+
+<div id="message" role="status" hidden><p></p><button id="dismiss">Close</button></div>
+<div id="busy" hidden><p>Loading…</p></div>
+
+<dialog id="help">
+  <h2>Help</h2>
+  <dl>
+    <dt>Drag</dt><dd>Rotate the view</dd>
+    <dt>Mouse wheel, or pinch</dt><dd>Zoom in / out</dd>
+    <dt>Drag with the right button, or with two fingers</dt><dd>Pan the view</dd>
+    <dt>F</dt><dd>Fit everything in view, from the front</dd>
+    <dt>W / B / G</dt><dd>Show or hide the wireframe / bones / grid</dd>
+    <dt>P</dt><dd>Show or hide the details panel</dd>
+    <dt>Ctrl+O</dt><dd>Open a file</dd>
+  </dl>
+  <p class="about">This is an unofficial tool. It is not affiliated with or endorsed by the Blender Foundation.<br>It uses <a href="vendor/three-LICENSE.txt" target="_blank" rel="noopener">three.js (MIT License)</a> and <a href="vendor/fzstd-LICENSE.txt" target="_blank" rel="noopener">fzstd (MIT License)</a>.</p>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+
+<input type="file" id="picker" accept=".blend" hidden>
+<input type="file" id="pictures" accept="image/*,.tga" multiple hidden>
+<script src="js/i18n.js"></script>
+<script src="vendor/fzstd.js"></script>
+<script src="vendor/three.js"></script>
+<script src="js/blend.js"></script>
+<script src="js/mesh.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/view.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

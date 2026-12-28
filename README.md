@@ -1,0 +1,49 @@
+# Blend File Web Viewer
+
+English | [日本語](README.ja.md)
+
+Preview Blender `.blend` files in your browser, without installing Blender. It is made with avatar projects in mind: textures, poses, and shape keys are shown.
+
+**This is an unofficial tool. It is not affiliated with or endorsed by the Blender Foundation.**
+
+## Features
+
+- Open `.blend` files, including compressed ones
+- Show meshes with their materials and textures (packed in the file, or added as separate images)
+- Show the saved pose, and move shape keys with sliders
+- Show or hide objects, bones, the wireframe, and the grid
+- List what could not be reproduced for each file
+- English and Japanese interface (English by default; switch with "EN / 日本語" at the top right, and your browser remembers the choice)
+
+All files are processed inside your browser and are never uploaded.
+
+## Usage
+
+Download this repository and open `index.html` in your browser. There is nothing to build or install. Then drop a `.blend` file on the page.
+
+If the textures are separate files, drop the whole project folder, or add the images later with "Add textures". They are matched by file name. For the controls, click "Help" at the top right.
+
+## Notes
+
+- This is an early version. It has been checked with files saved by Blender 2.80 to 5.3.
+- The Mirror, Armature, and Smooth by Angle modifiers are applied. Others, such as Subdivision Surface and Solidify, are not, and "Preserve Volume" is ignored.
+- Materials are approximated from the shader nodes, so toon shaders and complex node setups look different from Blender.
+- Images in PSD, EXR, DDS, and TIFF format cannot be shown.
+- Constraints on objects, curves, text, hair, collection instances, and data linked from other `.blend` files are not supported.
+- The animation is not played. The pose at the time of saving is shown.
+
+## Development
+
+`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them.
+
+- `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. It needs Node.js and the `bpy` package.
+- `node tests/i18n.js` checks for missing or unused translations.
+
+## Third-party software
+
+- [three.js](https://github.com/mrdoob/three.js) (MIT License, [license text](vendor/three-LICENSE.txt))
+- [fzstd](https://github.com/101arrowz/fzstd) (MIT License, [license text](vendor/fzstd-LICENSE.txt))
+
+## License
+
+The code is released under the [MIT License](LICENSE). The copies in `vendor/` are covered by their own licenses, linked above.

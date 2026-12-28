@@ -1,0 +1,6 @@
+# 検証で使うモデルを誤って公開しない
+*.blend
+*.blend1
+
+__pycache__/
+node_modules/
