@@ -2,6 +2,8 @@
 
 English | [日本語](README.ja.md)
 
+[![Deployment status](https://github.com/seelx3/blendfile-web-viewer/actions/workflows/pages.yml/badge.svg)](https://seelx3.github.io/blendfile-web-viewer/)
+
 Preview Blender `.blend` files in your browser, without installing Blender. It is made with avatar projects in mind: textures, poses, and shape keys are shown.
 
 **This is an unofficial tool. It is not affiliated with or endorsed by the Blender Foundation.**
@@ -19,7 +21,9 @@ All files are processed inside your browser and are never uploaded.
 
 ## Usage
 
-Download this repository and open `index.html` in your browser. There is nothing to build or install. Then drop a `.blend` file on the page.
+Open https://seelx3.github.io/blendfile-web-viewer/ in your browser and drop a `.blend` file on the page. The site is hosted on GitHub Pages and is updated automatically from the `main` branch.
+
+To run it locally, download this repository and open `index.html` in your browser. Either way, there is nothing to build or install.
 
 If the textures are separate files, drop the whole project folder, or add the images later with "Add textures". They are matched by file name. For the controls, click "Help" at the top right.
 
