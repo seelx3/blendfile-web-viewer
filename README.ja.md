@@ -2,6 +2,8 @@
 
 [English](README.md) | 日本語
 
+[![公開状況](https://github.com/seelx3/blendfile-web-viewer/actions/workflows/pages.yml/badge.svg)](https://seelx3.github.io/blendfile-web-viewer/)
+
 Blenderの`.blend`ファイルを、Blenderを入れずにブラウザでプレビューできるツールです。アバター制作での利用を想定していて、テクスチャ、ポーズ、シェイプキーを表示できます。
 
 **非公式のツールです。Blender Foundationとは関係がなく、承認も受けていません。**
@@ -19,7 +21,9 @@ Blenderの`.blend`ファイルを、Blenderを入れずにブラウザでプレ�
 
 ## 使い方
 
-このリポジトリをダウンロードして、`index.html`をブラウザで開きます。ビルドやインストールは要りません。開いた画面に`.blend`ファイルをドロップしてください。
+公開サイト https://seelx3.github.io/blendfile-web-viewer/ をブラウザで開き、画面に`.blend`ファイルをドロップしてください。このサイトはGitHub Pagesで公開していて、`main`ブランチの内容が自動で反映されます。
+
+手元で動かすには、このリポジトリをダウンロードして、`index.html`をブラウザで開きます。どちらの場合も、ビルドやインストールは要りません。
 
 テクスチャが別ファイルのときは、プロジェクトのフォルダごとドロップするか、後から「テクスチャを追加」で画像を選びます。画像はファイル名で対応づけます。操作方法は、画面右上の「操作方法」で見られます。
 
