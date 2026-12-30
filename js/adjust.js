@@ -60,7 +60,7 @@
     show() {
       const word = $('#search').value.trim().toLowerCase(), linked = $('#link').checked, out = [];
       const locked = Keys.locked(this.objects);
-      $('#keys').hidden = !this.items.length;
+      $('#keys').hidden = $('#compare').hidden = !this.items.length;
       $('#locked').hidden = !locked.length;
       $('#locked').textContent = t('Not moved by the sliders, because Shape Key Lock is on in Blender: {0}', locked.map((o) => o.name).join(', '));
       const sets = linked ? [{ items: this.items.filter((item) => item.shown) }] : Keys.byMesh(this.objects);

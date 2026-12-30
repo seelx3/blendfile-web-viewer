@@ -34,6 +34,7 @@
       for (const file of pictures) textures.set(file.name.toLowerCase(), file);
       await view.loadTextures(textures);
       refresh();
+      if (blends.length) view.fit(); // 詳細パネルが出て、モデルを描く場所の形が変わった後に合わせ直す
       if (blends.length > 1) say('The folder has {0} .blend files. The newest one, "{1}", was opened.', blends.length, fileName);
       else if (!scene.objects.length) say('This file has no mesh to show.');
     } catch (e) {
@@ -110,12 +111,44 @@
     $('#images ul').replaceChildren(...[...view.images].map(([image, { state }]) => element('li', image.name, ...(states[state] ? [element('small', t(states[state], image.fileName))] : []))));
     adjust.show();
     showViews();
+    showTabs();
   }
 
   let queued = new Set();
   function redraw(objects) {
     if (!queued.size) requestAnimationFrame(() => { const list = queued; queued = new Set(); for (const o of list) view.update(o); });
     for (const o of objects) queued.add(o);
+  }
+
+  // ---- 縦長の画面の配置。詳細パネルの欄を、タブで1つずつ見せる(style.css の 700px)
+
+  const narrow = matchMedia('(max-width: 700px)');
+  let page = 'adjust';
+
+  function showTabs() {
+    const empty = $('#keys').hidden; // シェイプキーの無いモデル
+    if (empty && (page === 'adjust' || page === 'compare')) page = 'about';
+    $('#panel').dataset.page = page;
+    for (const tab of document.querySelectorAll('#tabs button')) {
+      tab.disabled = empty && ['adjust', 'compare'].includes(tab.dataset.tab);
+      tab.setAttribute('aria-selected', String(tab.dataset.tab === page && pressed('panel')));
+    }
+  }
+
+  /** 開いているタブを押すとパネルを閉じて、モデルを大きく見せる。 */
+  function openTab(name) {
+    if (name === page || !pressed('panel')) flip('panel');
+    page = name;
+    refresh();
+    $('#panel').scrollTop = 0;
+  }
+
+  /** 縦長の画面では見出しを出さないので、折りたたんだ欄も開いておく。 */
+  function unfold() { if (narrow.matches) for (const section of document.querySelectorAll('#panel details')) section.open = true; }
+
+  function openMenu(open) {
+    $('#more').classList.toggle('open', open);
+    button('menu').setAttribute('aria-expanded', String(open));
   }
 
   const adjust = new Adjust({ redraw, say });
@@ -147,10 +180,17 @@
     diagonal: () => view.look('diagonal'),
     ortho: () => view.setOrthographic(!view.isOrthographic),
     panel: () => { flip('panel'); refresh(); },
+    menu: () => openMenu(!$('#more').classList.contains('open')),
     help: () => $('#help').showModal(),
   };
 
   for (const node of document.querySelectorAll('[data-cmd]')) node.addEventListener('click', () => commands[node.dataset.cmd]());
+  for (const tab of document.querySelectorAll('#tabs button')) tab.addEventListener('click', () => openTab(tab.dataset.tab));
+  narrow.addEventListener('change', unfold);
+  unfold();
+  // メニューは、外を押すか、画面が変わる操作を選んだら閉じる。表示の切り替えは続けて選べるよう、開いたままにする
+  addEventListener('pointerdown', (event) => { if (!event.target.closest('#more, [data-cmd=menu]')) openMenu(false); });
+  for (const cmd of ['addTextures', 'fit', 'help']) button(cmd).addEventListener('click', () => openMenu(false));
   for (const id of ['#picker', '#pictures']) {
     $(id).addEventListener('change', (event) => {
       const files = [...event.target.files];
@@ -163,6 +203,7 @@
   for (const node of document.querySelectorAll('[data-language]')) node.addEventListener('click', () => { I18n.set(node.dataset.language); refresh(); });
 
   addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') openMenu(false);
     if ($('dialog[open]') || !$('#busy').hidden) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); commands.open(); return; }
     if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=search], input[type=text], input[type=number], select')) return;

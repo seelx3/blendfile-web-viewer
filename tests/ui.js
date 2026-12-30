@@ -28,13 +28,15 @@ async function check(browser, name, options) {
   await page.click('[data-language=ja]');
   const shot = async (label) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}-${label}.png`) }); };
   const frame = async () => { await page.waitForTimeout(150); return (await page.locator('#stage').screenshot({ style: '#views, #message { visibility: hidden }' })).toString('base64'); };
+  const tab = async (label) => { const node = page.locator(`#tabs button[data-tab=${label}]`); if (name === 'phone' && await node.getAttribute('aria-selected') !== 'true') await node.click(); };
+  const fit = async () => { if (name === 'phone') await page.click('[data-cmd=menu]'); await page.click('[data-cmd=fit]'); };
   const same = async (expected, text) => assert(await frame() === expected, text); // 画像を丸ごと表示させない
   const key = (label) => page.locator('#sliders .key', { has: page.locator(`span:text-is("${label}")`) });
   const number = (label) => key(label).locator('input[type=number]');
-  const type = async (label, value) => { await number(label).fill(value); await number(label).press('Enter'); };
+  const type = async (label, value) => { await tab('adjust'); await number(label).fill(value); await number(label).press('Enter'); };
   const read = async () => JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
   const message = () => page.textContent('#message p');
-  const load = async (text) => { await page.click('#loadValues'); await page.fill('#valuesText', text); await page.click('#applyValues'); };
+  const load = async (text) => { await tab('compare'); await page.click('#loadValues'); await page.fill('#valuesText', text); await page.click('#applyValues'); };
   const values = (map) => JSON.stringify({ format: 'blend-shape-values', version: 1, file: 'x.blend', values: map });
 
   await page.setInputFiles('#picker', sample);
@@ -42,14 +44,17 @@ async function check(browser, name, options) {
 
   // 連動。4つのメッシュの「目_大きさ」が1本になる
   assert.deepEqual(await page.locator('#sliders .key span').allTextContents(), ['目_大きさ', '頬_幅', '口_開き', 'まつげ_長さ']);
+  await tab('adjust');
   assert(await key('目_大きさ').locator('small').isVisible(), '値の食い違いを示していない');
   await shot('opened');
 
   // 食い違いがあれば、書き出す前に知らせる
+  await tab('compare');
   await page.click('#copyValues');
   assert.match(await page.textContent('#conflict li'), /頭: 0\.00.*まつげ: 0\.35/);
   await shot('conflict');
   await page.click('#conflict button:text-is("キャンセル")');
+  await tab('compare');
   await page.click('#copyValues');
   await page.click('#writeAnyway');
   await page.waitForSelector('#message:not([hidden])');
@@ -59,6 +64,7 @@ async function check(browser, name, options) {
   // スライダーを動かすと、値がそろって形が変わる
   const before = await frame();
   const slider = key('目_大きさ').locator('input[type=range]');
+  await tab('adjust');
   await slider.scrollIntoViewIfNeeded();
   const box = await slider.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -66,6 +72,7 @@ async function check(browser, name, options) {
   await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, { steps: 5 });
   await page.mouse.up();
   assert(Number(await number('目_大きさ').inputValue()) > 0.7);
+  await tab('adjust');
   assert(await key('目_大きさ').locator('small').isHidden());
   assert.notEqual(await frame(), before, '形が変わっていない');
 
@@ -76,27 +83,35 @@ async function check(browser, name, options) {
   assert.equal(await number('頬_幅').inputValue(), '-1.00');
   await type('頬_幅', '');
   assert.equal(await number('頬_幅').inputValue(), '-1.00');
+  await tab('adjust');
   await key('頬_幅').locator('button').click();
   assert.equal(await number('頬_幅').inputValue(), '0.00');
+  await tab('adjust');
   assert(await key('頬_幅').locator('button').isDisabled());
 
   // メッシュごと
+  await tab('adjust');
   await page.uncheck('#link');
   assert.deepEqual(await page.locator('#sliders h3').allTextContents(), ['まつげ', '瞳.L', '瞳.R', '頭']);
   assert.equal(await page.locator('#sliders .key').count(), 9);
   await shot('by-mesh');
+  await tab('adjust');
   await page.click('#resetKeys');
   assert.equal(await key('目_大きさ').first().locator('input[type=number]').inputValue(), '0.35');
+  await tab('adjust');
   await page.check('#link');
 
   // 保存したファイルを読み込むと、値が戻る
   await type('目_大きさ', '0.4');
   await type('頬_幅', '-0.2');
+  await tab('compare');
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#saveValues')]);
   assert.equal(download.suggestedFilename(), path.basename(sample).replace('.blend', '.values.json'));
   const saved = fs.readFileSync(await download.path());
   assert.deepEqual(JSON.parse(saved).values, { 目_大きさ: 0.4, 頬_幅: -0.2, 口_開き: 0, 無効: 0.5, まつげ_長さ: 0 });
+  await tab('adjust');
   await page.click('#resetKeys');
+  await tab('compare');
   await page.click('#loadValues');
   await page.setInputFiles('#valuesFile', { name: 'v.json', mimeType: 'application/json', buffer: saved });
   await page.waitForSelector('#load:not([open])', { state: 'attached' });
@@ -114,8 +129,39 @@ async function check(browser, name, options) {
   await shot('loaded');
   await page.click('#dismiss');
 
+  // スマホの配置。モデルを広く見せ、タブとメニューで欄を切り替える
+  if (name === 'phone') {
+    const height = async (id) => (await page.locator(id).boundingBox()).height;
+    assert(await height('#bar') < 50, '上の欄が1段に収まっていない');
+    assert(await height('#stage') > options.viewport.height * 0.5, 'モデルが小さい');
+    for (const label of ['compare', 'reference', 'about', 'adjust']) {
+      await tab(label);
+      assert(await page.locator('#panel').evaluate((e) => e.scrollWidth <= e.clientWidth), `横にはみ出している: ${label}`);
+      await shot(`tab-${label}`);
+    }
+    const open = await height('#stage');
+    await page.click('#tabs [data-tab=adjust]'); // 開いているタブを押すと閉じる
+    assert(await page.locator('#panel').isHidden() && await height('#stage') > open);
+    await page.click('#tabs [data-tab=adjust]');
+    assert(await page.locator('#panel').isVisible());
+    await page.click('[data-cmd=menu]');
+    await page.click('[data-cmd=wireframe]');
+    await shot('menu');
+    await page.click('[data-cmd=wireframe]');
+    await page.mouse.click(100, 400);
+    assert(await page.locator('#more').isHidden());
+  }
+
+  // 開いた直後と「全体を表示」で同じ大きさになる
+  await page.reload();
+  await page.setInputFiles('#picker', sample);
+  await page.waitForSelector('#sliders .key');
+  const opened = await frame();
+  await fit();
+  await same(opened, '開いたときの大きさが、画面の配置に合っていない');
+
   // 視点と平行投影。向きだけが変わり、押し直せば同じ表示に戻る
-  await page.click('[data-cmd=fit]');
+  await fit();
   const front = await frame();
   await page.click('[data-cmd=diagonal]');
   assert.notEqual(await frame(), front);
@@ -148,6 +194,7 @@ async function check(browser, name, options) {
   }, [await frame(), x, y]);
   const corners = async () => [await color(-40, -40), await color(40, -40), await color(-40, 40)].join('');
   for (const side of ['front', 'side']) {
+    await tab('reference');
     await page.click(`[data-sheet=${side}]`);
     await page.setInputFiles('#sheetFile', { name: 'a.png', mimeType: 'image/png', buffer: picture });
     await page.waitForSelector('#sheetTools:not([hidden])');
@@ -172,25 +219,30 @@ async function check(browser, name, options) {
   await field('opacity', '100');
   await page.click('[data-cmd=diagonal]');
   await same(diagonal, '斜めで下絵が見えている');
+  await tab('reference');
   assert(await page.locator('#sheetHidden').isVisible());
   await page.click('[data-cmd=side]');
   await page.click('[data-cmd=ortho]');
   assert.equal(await color(-40, -40), 'ほか', '透視投影で下絵が見えている');
+  await tab('reference');
   await page.click('[data-sheet=side]');
   assert.equal(await corners(), '緑赤赤');
   await page.setInputFiles('#sheetFile', { name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('x') });
   await page.waitForSelector('#message:not([hidden])');
   assert.match(await message(), /bad\.png/);
   await page.click('#dismiss');
+  await tab('reference');
   for (const side of ['side', 'front']) { await page.click(`[data-sheet=${side}]`); await page.click('#removeSheet'); }
   assert(await page.locator('#sheetTools').isHidden());
   await page.click('[data-cmd=ortho]');
-  await page.click('[data-cmd=fit]');
+  await fit();
 
   // 候補。切り替えても視点は変わらず、残していない値にも戻れる
   const chip = (label) => page.locator(`#candidates button:text-is("${label}")`);
   const chips = () => page.locator('#candidates button').allTextContents();
+  await tab('adjust');
   await page.click('#resetKeys');
+  await tab('compare');
   await chip('初期値').click();
   const canvas = await page.locator('#canvas').boundingBox();
   await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + 60);
@@ -200,37 +252,49 @@ async function check(browser, name, options) {
   const initial = await frame();
   await type('目_大きさ', '0.8');
   assert.deepEqual(await chips(), ['初期値(変更あり)']);
+  await tab('compare');
   await page.fill('#candidateName', '大きい目');
   await page.press('#candidateName', 'Enter');
   const large = await frame();
   await type('頬_幅', '0.5');
+  await tab('compare');
   await page.click('#candidateForm button');
   assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1']);
   await type('口_開き', '0.5');
+  await tab('compare');
   await chip('大きい目').click();
   assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1', '調整中']);
   await same(large, '候補の形か視点が違う');
+  await tab('compare');
   await chip('初期値').click();
   await same(initial, '初期値の形か視点が違う');
+  await tab('compare');
   await chip('調整中').click();
   assert.equal(await number('口_開き').inputValue(), '0.50');
+  await tab('compare');
   assert.equal(await chip('調整中').getAttribute('aria-pressed'), 'true');
   await type('口_開き', '0.6');
+  await tab('compare');
   await chip('調整中').click();
   await chip('大きい目').click();
   await type('口_開き', '0.9'); // 「調整中」があるときに別の値を作っても、押すたびに行き来できる
   for (const value of ['0.60', '0.90', '0.60']) {
+    await tab('compare');
     await chip('調整中').click();
     assert.equal(await number('口_開き').inputValue(), value);
   }
+  await tab('compare');
   await page.fill('#candidateName', '大きい目');
   await page.press('#candidateName', 'Enter');
   assert.match(await message(), /すでにあります/);
   await page.click('#dismiss');
+  await tab('compare');
   await chip('候補1').click();
   await type('頬_幅', '0.6');
+  await tab('compare');
   await page.locator('#candidates').scrollIntoViewIfNeeded();
   await shot('candidates');
+  await tab('compare');
   await page.click('#overwrite');
   assert(await page.locator('#overwrite').isDisabled());
 
@@ -239,8 +303,10 @@ async function check(browser, name, options) {
   await page.setInputFiles('#picker', sample);
   await page.waitForSelector('#sliders .key');
   assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1']);
+  await tab('compare');
   await chip('候補1').click();
   assert.equal(await number('頬_幅').inputValue(), '0.60');
+  await tab('compare');
   await page.click('#remove');
   await page.click('#removeNow');
   assert.deepEqual(await chips(), ['初期値', '大きい目']);
