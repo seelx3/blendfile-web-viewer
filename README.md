@@ -41,7 +41,7 @@ To run it locally, download this repository and open `index.html` in your browse
 
 If the textures are separate files, drop the whole project folder, or add the images later with "Add textures". They are matched by file name. For the controls, click "Help" at the top right.
 
-On a phone, the model is shown above and the sliders below it. The tabs switch between adjusting, candidates, reference images, and details; tap the open tab to close the panel and see the model larger. The other buttons, including "Help", are in "Menu".
+On a phone, the model is shown above and the sliders below it. The tabs switch between adjusting, candidates, reference images, and details; tap the open tab to close the panel and see the model larger. Sliders move only when you drag sideways, by as much as your finger moves, so scrolling over them does not change the values. The other buttons, including "Help", are in "Menu".
 
 ### Adjusting shape keys
 
