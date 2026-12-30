@@ -46,7 +46,7 @@
       this.showGrid = true;
       this.showBones = false;
       this.wireframe = false;
-      this.hideBacks = false; // true なら、すべてのマテリアルで面の裏側を描かない
+      this.hideBacks = true; // true なら、すべてのマテリアルで面の裏側を描かない
       this.mode = 'lit';
       this.items = [];
       this.boneLines = [];
