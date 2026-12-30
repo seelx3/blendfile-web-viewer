@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check translations
         run: node tests/i18n.js
+      - name: Check the shape key values
+        run: node tests/keys.js
       - name: Check the offline file list
         run: node tests/offline.js
       # サイトに要るファイルだけを公開する

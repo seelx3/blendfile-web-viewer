@@ -13,6 +13,8 @@ Preview Blender `.blend` files in your browser, without installing Blender. It i
 - Open `.blend` files, including compressed ones
 - Show meshes with their materials and textures (packed in the file, or added as separate images)
 - Show the saved pose, and move shape keys with sliders
+- Move shape keys with the same name in several meshes together, such as the face, eyes, and eyelashes
+- Copy or save the shape key values as JSON, and load them again
 - Show or hide objects, back faces, bones, the wireframe, and the grid
 - List what could not be reproduced for each file
 - Install it as an app and use it offline
@@ -36,6 +38,21 @@ To run it locally, download this repository and open `index.html` in your browse
 
 If the textures are separate files, drop the whole project folder, or add the images later with "Add textures". They are matched by file name. For the controls, click "Help" at the top right.
 
+### Adjusting shape keys
+
+Shape keys with exactly the same name are moved with one slider, whose range covers the smallest minimum and the largest maximum among them. Turn off "Move keys with the same name together" to move them mesh by mesh. You can also type a value, and "↺" puts it back to the value saved in the file.
+
+"Copy values" and "Save to file" write the values of all shape keys as JSON, including those you have not changed. "Load" reads them back, from pasted text or a file, and lists the names that the model does not have.
+
+```json
+{
+  "format": "blend-shape-values",
+  "version": 1,
+  "file": "avatar.blend",
+  "values": { "eye_size": 0.35, "cheek_width": -0.2 }
+}
+```
+
 ## Notes
 
 - This is an early version. It has been checked with files saved by Blender 2.80 to 5.3.
@@ -43,13 +60,16 @@ If the textures are separate files, drop the whole project folder, or add the im
 - Materials are approximated from the shader nodes, so toon shaders and complex node setups look different from Blender.
 - Images in PSD, EXR, DDS, and TIFF format cannot be shown.
 - Constraints on objects, curves, text, hair, collection instances, and data linked from other `.blend` files are not supported.
+- When shape keys with the same name have different ranges, the same value is applied to all of them, even outside the range of some. Blender limits each key to its own range, so match the ranges there before you apply the values.
 - The animation is not played. The pose at the time of saving is shown.
 
 ## Development
 
-`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them.
+`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` is the interface for them.
 
 - `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. It needs Node.js and the `bpy` package.
+- `node tests/keys.js` checks how shape keys are grouped, and how their values are written and read.
+- `python tests/sample.py sample.blend` makes a simple model for testing (needs `bpy`), and `node tests/ui.js sample.blend` operates the page with it at PC and phone sizes (needs Playwright).
 - `node tests/i18n.js` checks for missing or unused translations.
 - `node tests/offline.js` checks that every file the page uses is saved for offline use.
 

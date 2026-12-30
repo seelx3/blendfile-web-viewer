@@ -45,7 +45,10 @@
     <details id="notices" open><summary>Differences from Blender</summary><ul></ul></details>
     <details id="objects" open><summary>Objects</summary><ul></ul></details>
     <details id="keys" open><summary>Shape keys</summary>
-      <div class="tools"><input id="search" type="search" placeholder="Search by name" aria-label="Search by name"><button id="resetKeys">Reset</button></div>
+      <div class="tools"><button id="copyValues">Copy values</button><button id="saveValues">Save to file</button><button id="loadValues">Load</button></div>
+      <label class="check"><input id="link" type="checkbox" checked><span>Move keys with the same name together</span></label>
+      <div class="tools"><input id="search" type="search" placeholder="Search by name" aria-label="Search by name"><button id="resetKeys">Reset all</button></div>
+      <p id="locked" hidden></p>
       <div id="sliders"></div>
     </details>
     <details id="images" open><summary>Images</summary><ul></ul></details>
@@ -79,6 +82,22 @@
   <form method="dialog"><button class="primary">Close</button></form>
 </dialog>
 
+<dialog id="load">
+  <h2>Load values</h2>
+  <p>Paste the copied values, or choose a saved file.</p>
+  <textarea id="valuesText" rows="8" spellcheck="false" aria-label="Values (JSON)"></textarea>
+  <p id="loadError" role="alert" hidden></p>
+  <form method="dialog"><button>Cancel</button><span class="gap"></span><button type="button" id="pickValues">Choose a file</button><button type="button" id="applyValues" class="primary">Load the pasted values</button></form>
+</dialog>
+
+<dialog id="conflict">
+  <h2>Some values differ between meshes</h2>
+  <p>Only one value can be written for each name. If you continue, the first value of each line is used.</p>
+  <ul></ul>
+  <form method="dialog"><button>Cancel</button><button type="button" id="writeAnyway" class="primary">Continue</button></form>
+</dialog>
+
+<input type="file" id="valuesFile" accept=".json,application/json,text/plain" hidden>
 <input type="file" id="picker" accept=".blend" hidden>
 <input type="file" id="pictures" accept="image/*,.tga" multiple hidden>
 <script src="js/i18n.js"></script>
@@ -88,6 +107,8 @@
 <script src="js/mesh.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/view.js"></script>
+<script src="js/keys.js"></script>
+<script src="js/adjust.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
