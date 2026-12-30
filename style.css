@@ -96,9 +96,55 @@ dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20
 #conflict li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #conflict li span { display: block; color: var(--dim); font-size: 13px; }
 
+/* 幅が足りないときは、開く・ファイル名・言語だけを上に残し、ほかはメニューに入れる */
+#more { display: contents; }
+#bar [data-cmd=menu], #tabs { display: none; }
+@media (max-width: 1000px) {
+  #bar { position: relative; z-index: 1; flex-wrap: nowrap; }
+  #file { flex: 0 1 auto; max-width: none; }
+  #bar [data-cmd=menu] { display: block; }
+  #bar [data-cmd=menu][aria-expanded=true] { background: #565656; }
+  #language { flex: none; margin-left: 4px; }
+  #more { position: absolute; top: 100%; right: 0; display: none; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 0 8px; }
+  #more.open { display: grid; }
+  #more button { min-height: 40px; text-align: left; }
+  #more label { min-height: 40px; }
+}
+
+/* 縦長の画面。モデルの下にタブを置き、選んだ欄だけを見せる */
 @media (max-width: 700px) {
   #work { flex-direction: column; }
-  #panel { width: auto; height: 42%; border-left: 0; border-top: 1px solid var(--line); }
+  #tabs { display: flex; flex: none; background: var(--panel); border-top: 1px solid var(--line); }
+  #tabs button { flex: 1 1 auto; min-height: 44px; padding-inline: 4px; border-radius: 0; border-bottom: 2px solid transparent; color: var(--dim); }
+  #tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+  #tabs button:disabled { opacity: .4; }
+  #panel { width: auto; height: 36%; flex: none; padding: 4px 14px 16px; border-left: 0; }
+  #panel > * { display: none; }
+  #panel[data-page=adjust] > [data-page=adjust], #panel[data-page=compare] > [data-page=compare],
+  #panel[data-page=reference] > [data-page=reference], #panel[data-page=about] > [data-page=about] { display: block; }
+  #panel details { padding: 4px 0; border-top: 0; }
+  #panel[data-page=about] details { border-top: 1px solid var(--line); }
+  #panel:not([data-page=about]) summary { display: none; }
+  /* スライダーを先に見せる */
+  #keyBody { display: flex; flex-direction: column; }
+  #keyTools { order: 1; margin-top: 8px; border-top: 1px solid var(--line); }
+  #message { top: 56px; bottom: auto; }
   dialog dl { grid-template-columns: 1fr; gap: 0; }
   dialog dd { margin-bottom: 8px; }
+}
+
+/* 指で操作する画面。文字が16pxより小さい入力欄は、iPhoneで勝手に拡大される */
+@media (pointer: coarse) {
+  #panel .tools button, #candidates button { min-height: 40px; }
+  #panel input:not([type=checkbox], [type=range]), textarea { font-size: 16px !important; }
+  #panel input:not([type=checkbox], [type=range]) { height: 36px; }
+  #panel input[type=checkbox] { width: 20px; height: 20px; }
+  #panel .check, #panel li label { min-height: 36px; align-items: center; }
+  .key { grid-template-columns: 1fr 5em 44px; }
+  .key button { height: 36px; font-size: 18px; }
+  .key input[type=range] { appearance: none; height: 32px; background: transparent; touch-action: pan-y; }
+  .key input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #6a6a6a; }
+  .key input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #6a6a6a; }
+  .key input[type=range]::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: var(--accent); }
+  .key input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--accent); }
 }

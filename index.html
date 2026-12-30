@@ -15,9 +15,11 @@
 <body>
 <header id="bar">
   <button data-cmd="open" title="Ctrl+O">Open</button>
-  <button data-cmd="addTextures" title="You can also drop image files or a folder" data-needs="scene">Add textures</button>
   <span id="file"></span>
   <span class="gap"></span>
+  <button data-cmd="menu" aria-expanded="false" aria-controls="more">Menu</button>
+  <div id="more">
+    <button data-cmd="addTextures" title="You can also drop image files or a folder" data-needs="scene">Add textures</button>
   <label data-needs="scene">Display
     <select id="mode">
       <option value="lit">Shaded</option>
@@ -32,6 +34,7 @@
   <button data-cmd="fit" title="F" data-needs="scene">Fit view</button>
   <button data-cmd="panel" title="P" aria-pressed="true" aria-controls="panel" data-needs="scene">Details</button>
   <button data-cmd="help" title="?">Help</button>
+  </div>
   <div id="language" role="group" aria-label="Language">
     <button data-language="en" lang="en" title="English" aria-pressed="true">EN</button>
     <button data-language="ja" lang="ja" title="日本語" aria-pressed="false">日本語</button>
@@ -47,23 +50,33 @@
       <button data-cmd="ortho" title="5" aria-pressed="false">Orthographic</button>
     </div>
   </div>
+  <nav id="tabs" role="tablist" aria-label="Details" data-needs="scene">
+    <button role="tab" data-tab="adjust">Adjust</button>
+    <button role="tab" data-tab="compare">Candidates</button>
+    <button role="tab" data-tab="reference">Reference images</button>
+    <button role="tab" data-tab="about">Details</button>
+  </nav>
   <aside id="panel" aria-label="Details" hidden>
-    <p id="summary"></p>
-    <details id="notices" open><summary>Differences from Blender</summary><ul></ul></details>
-    <details id="objects" open><summary>Objects</summary><ul></ul></details>
-    <details id="keys" open><summary>Shape keys</summary>
-      <h3>Candidates</h3>
+    <p id="summary" data-page="about"></p>
+    <details id="notices" data-page="about" open><summary>Differences from Blender</summary><ul></ul></details>
+    <details id="objects" data-page="about" open><summary>Objects</summary><ul></ul></details>
+    <details id="compare" data-page="compare" open><summary>Candidates</summary>
       <div id="candidates" role="group" aria-label="Candidates"></div>
       <div id="candidateTools" class="tools" hidden><button id="overwrite">Overwrite with the current values</button><button id="remove">Delete</button></div>
       <form id="candidateForm" class="tools"><input id="candidateName" type="text" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off"><button>Keep the current values</button></form>
-      <h3>Adjust</h3>
       <div class="tools"><button id="copyValues">Copy values</button><button id="saveValues">Save to file</button><button id="loadValues">Load</button></div>
-      <label class="check"><input id="link" type="checkbox" checked><span>Move keys with the same name together</span></label>
-      <div class="tools"><input id="search" type="search" placeholder="Search by name" aria-label="Search by name"><button id="resetKeys">Reset all</button></div>
-      <p id="locked" hidden></p>
-      <div id="sliders"></div>
     </details>
-    <details id="reference" open><summary>Reference images</summary>
+    <details id="keys" data-page="adjust" open><summary>Shape keys</summary>
+      <div id="keyBody">
+        <div id="keyTools">
+          <label class="check"><input id="link" type="checkbox" checked><span>Move keys with the same name together</span></label>
+          <div class="tools"><input id="search" type="search" placeholder="Search by name" aria-label="Search by name"><button id="resetKeys">Reset all</button></div>
+        </div>
+        <p id="locked" hidden></p>
+        <div id="sliders"></div>
+      </div>
+    </details>
+    <details id="reference" data-page="reference" open><summary>Reference images</summary>
       <div class="tools" role="group" aria-label="Reference images"><button data-sheet="front" aria-pressed="true">For the front</button><button data-sheet="side" aria-pressed="false">For the side</button></div>
       <div class="tools"><button id="pickSheet"></button></div>
       <div id="sheetTools" hidden>
@@ -76,7 +89,7 @@
         <div class="tools"><button id="placeSheet">Fit to the current view</button><button id="removeSheet">Remove</button></div>
       </div>
     </details>
-    <details id="images" open><summary>Images</summary><ul></ul></details>
+    <details id="images" data-page="about" open><summary>Images</summary><ul></ul></details>
   </aside>
 </div>
 

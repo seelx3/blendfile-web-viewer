@@ -60,7 +60,7 @@
     show() {
       const word = $('#search').value.trim().toLowerCase(), linked = $('#link').checked, out = [];
       const locked = Keys.locked(this.objects);
-      $('#keys').hidden = !this.items.length;
+      $('#keys').hidden = $('#compare').hidden = !this.items.length;
       $('#locked').hidden = !locked.length;
       $('#locked').textContent = t('Not moved by the sliders, because Shape Key Lock is on in Blender: {0}', locked.map((o) => o.name).join(', '));
       const sets = linked ? [{ items: this.items.filter((item) => item.shown) }] : Keys.byMesh(this.objects);
@@ -92,6 +92,10 @@
         this.onChange?.();
       };
       slider.addEventListener('input', () => move(() => Keys.set(item, slider.valueAsNumber)));
+      // 指でパネルを送ろうとしてスライダーに触れたときは、触れる前の値に戻す(送り始めると pointercancel が来る)
+      let before = [];
+      slider.addEventListener('pointerdown', () => { before = item.uses.map(({ key }) => key.value); });
+      slider.addEventListener('pointercancel', () => move(() => item.uses.forEach(({ key }, i) => { key.value = before[i]; })));
       // 数字として読めない入力は、元の値に戻す
       number.addEventListener('change', () => (number.value === '' ? sync() : move(() => Keys.set(item, Keys.round(number.valueAsNumber)))));
       back.addEventListener('click', () => move(() => Keys.reset(item)));

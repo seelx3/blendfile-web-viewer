@@ -53,6 +53,7 @@
     'Only one value can be written for each name. If you continue, the first value of each line is used.': '1つの名前に書き出せる値は1つだけです。続けると、各行の最初の値を書き出します。',
     'Cancel': 'キャンセル',
     'Continue': '続ける',
+    'Menu': 'メニュー',
     'View': '視点',
     'Front': '正面',
     'Side': '横',
