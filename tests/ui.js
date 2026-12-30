@@ -111,6 +111,70 @@ async function check(browser, name, options) {
   assert.match(await message(), /1項目.*\n.*無い名前: 鼻_高さ\n.*目_大きさ\n.*頬_幅, 口_開き/);
   assert.equal(await number('目_大きさ').inputValue(), '1.00');
   await shot('loaded');
+  await page.click('#dismiss');
+
+  // 候補。切り替えても視点は変わらず、残していない値にも戻れる
+  const chip = (label) => page.locator(`#candidates button:text-is("${label}")`);
+  const chips = () => page.locator('#candidates button').allTextContents();
+  await page.click('#resetKeys');
+  await chip('初期値').click();
+  const canvas = await page.locator('#canvas').boundingBox();
+  await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width / 2 + 60, canvas.y + 80, { steps: 4 });
+  await page.mouse.up();
+  const initial = await frame();
+  await type('目_大きさ', '0.8');
+  assert.deepEqual(await chips(), ['初期値(変更あり)']);
+  await page.fill('#candidateName', '大きい目');
+  await page.press('#candidateName', 'Enter');
+  const large = await frame();
+  await type('頬_幅', '0.5');
+  await page.click('#candidateForm button');
+  assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1']);
+  await type('口_開き', '0.5');
+  await chip('大きい目').click();
+  assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1', '調整中']);
+  assert.equal(await frame(), large, '候補の形か視点が違う');
+  await chip('初期値').click();
+  assert.equal(await frame(), initial, '初期値の形か視点が違う');
+  await chip('調整中').click();
+  assert.equal(await number('口_開き').inputValue(), '0.50');
+  assert.equal(await chip('調整中').getAttribute('aria-pressed'), 'true');
+  await type('口_開き', '0.6');
+  await chip('調整中').click();
+  await chip('大きい目').click();
+  await type('口_開き', '0.9'); // 「調整中」があるときに別の値を作っても、押すたびに行き来できる
+  for (const value of ['0.60', '0.90', '0.60']) {
+    await chip('調整中').click();
+    assert.equal(await number('口_開き').inputValue(), value);
+  }
+  await page.fill('#candidateName', '大きい目');
+  await page.press('#candidateName', 'Enter');
+  assert.match(await message(), /すでにあります/);
+  await page.click('#dismiss');
+  await chip('候補1').click();
+  await type('頬_幅', '0.6');
+  await page.locator('#candidates').scrollIntoViewIfNeeded();
+  await shot('candidates');
+  await page.click('#overwrite');
+  assert(await page.locator('#overwrite').isDisabled());
+
+  // 同じ名前のファイルを開き直すと、候補が戻る
+  await page.reload();
+  await page.setInputFiles('#picker', sample);
+  await page.waitForSelector('.key');
+  assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1']);
+  await chip('候補1').click();
+  assert.equal(await number('頬_幅').inputValue(), '0.60');
+  await page.click('#remove');
+  await page.click('#removeNow');
+  assert.deepEqual(await chips(), ['初期値', '大きい目']);
+  await page.setInputFiles('#picker', { name: 'other.blend', mimeType: '', buffer: fs.readFileSync(sample) });
+  await page.waitForFunction(() => document.querySelector('#file').textContent === 'other.blend');
+  assert.deepEqual(await chips(), ['初期値']);
+
+  await load(values({ 鼻_高さ: 0.5 }));
   await page.click('[data-language=en]');
   assert.match(await message(), /Not in this model: 鼻_高さ/);
 

@@ -14,7 +14,7 @@ const SAME = /^(EN|日本語|English|Blend File Web Viewer|[A-Z?]( \/ [A-Z])*|Ct
 for (const [, text] of html.matchAll(/>([^<]+)</g)) if (text.trim()) used.add(text.trim());
 for (const [, text] of html.matchAll(/ (?:title|aria-label|placeholder)="([^"]+)"/g)) used.add(text);
 used.add(html.match(/name="description" content="([^"]+)"/)[1]);
-for (const name of ['app', 'adjust', 'blend', 'keys', 'mesh', 'scene']) {
+for (const name of ['app', 'adjust', 'blend', 'candidates', 'keys', 'mesh', 'scene']) {
   const code = read(`js/${name}.js`);
   for (const [, text] of code.matchAll(/(?:\bsay|\bfail|\bnote|\bt|BlendError|ValuesError|\[e\.message, \.\.\.e\.values\] :) ?[([]'((?:[^'\\]|\\.)*)'/g)) used.add(unescape(text));
   for (const [, text] of code.matchAll(/(?:missing|failed): '((?:[^'\\]|\\.)*)'/g)) used.add(unescape(text));
