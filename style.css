@@ -4,6 +4,10 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body { display: flex; flex-direction: column; background: var(--board); color: var(--ink); font: 14px/1.6 system-ui, "Yu Gothic UI", "Hiragino Sans", sans-serif; }
+/* 長押しで文字の選択が始まり、3D表示まで青くなるのを防ぐ。選べるのは、入力欄と、写して使う文章だけ(Safariには -webkit- が要る) */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, #message p, dialog { -webkit-user-select: text; user-select: text; }
+@media (pointer: fine) { #panel { -webkit-user-select: text; user-select: text; } }
 
 button { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 5px; padding: 5px 10px; white-space: nowrap; cursor: pointer; }
 button:hover:not(:disabled) { background: #474747; }
