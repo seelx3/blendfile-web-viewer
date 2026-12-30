@@ -151,12 +151,19 @@ async function check(browser, name, options) {
     await page.click('#resetKeys');
     await page.locator('#panel').evaluate((e) => { e.scrollTop = 0; });
     const track = await key('頬_幅').locator('input[type=range]').boundingBox(), middle = track.y + track.height / 2;
-    await swipe(100, middle, 2, -90);
-    assert(await page.locator('#panel').evaluate((e) => e.scrollTop) > 0, 'パネルが送られていない');
-    assert.equal(await number('頬_幅').inputValue(), '0.00', '送っただけで値が変わった');
-    await page.locator('#panel').evaluate((e) => { e.scrollTop = 0; });
-    await swipe(206, middle, 100, 3);
-    assert(Number(await number('頬_幅').inputValue()) > 0.3);
+    await page.evaluate(() => { window.moved = 0; addEventListener('input', () => { window.moved++; }); });
+    for (const [label, dx, dy, scrolls] of [['縦', 2, -90, true], ['斜め', 50, -90, true], ['送れる端での縦', 2, 90, false], ['触れただけ', 0, 0, false]]) {
+      await swipe(100, middle, dx, dy);
+      assert.equal(await page.locator('#panel').evaluate((e) => e.scrollTop) > 0, scrolls, `パネルの動きが違う: ${label}`);
+      assert.equal(await page.evaluate(() => window.moved), 0, `スライダーが反応した: ${label}`);
+      await page.locator('#panel').evaluate((e) => { e.scrollTop = 0; });
+    }
+    await swipe(100, middle, 100, 3); // つまみから離れた所からでも、動かした分だけ動く
+    const value = Number(await number('頬_幅').inputValue());
+    assert(value > 0.3 && value < 0.7, `横に動かした分と違う: ${value}`);
+    await swipe(300, middle, -290, 0);
+    await swipe(300, middle, -290, 0);
+    assert.equal(await number('頬_幅').inputValue(), '-1.00');
     const open = await height('#stage');
     await page.click('#tabs [data-tab=adjust]'); // 開いているタブを押すと閉じる
     assert(await page.locator('#panel').isHidden() && await height('#stage') > open);
