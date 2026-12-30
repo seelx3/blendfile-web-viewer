@@ -42,6 +42,9 @@ async function check(browser, name, options) {
   await page.setInputFiles('#picker', sample);
   await page.waitForSelector('#sliders .key');
 
+  // 面の裏側は、はじめは隠れている
+  assert.equal(await page.getAttribute('[data-cmd=backs]', 'aria-pressed'), 'true');
+
   // 連動。4つのメッシュの「目_大きさ」が1本になる
   assert.deepEqual(await page.locator('#sliders .key span').allTextContents(), ['目_大きさ', '頬_幅', '口_開き', 'まつげ_長さ']);
   await tab('adjust');
