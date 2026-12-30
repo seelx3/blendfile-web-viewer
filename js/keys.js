@@ -107,11 +107,15 @@
 
   const own = (object, name) => (object && Object.hasOwn(object, name) ? object[name] : undefined);
 
-  /** 今の値の控え。values は名前 → 値、mixed は食い違う名前だけの、名前 → オブジェクト名 → 値。 */
-  function snapshot(items) {
-    const values = Object.create(null), mixed = Object.create(null);
+  /**
+   * 今の値の控え。values は名前 → 値、mixed は食い違う名前だけの、名前 → オブジェクト名 → 値。
+   * 前の控えを渡すと、今のモデルに無い名前の値を引き継ぐ。
+   */
+  function snapshot(items, old = {}) {
+    const values = Object.assign(Object.create(null), old.values), mixed = Object.assign(Object.create(null), old.mixed);
     for (const one of items) {
       values[one.name] = value(one);
+      delete mixed[one.name];
       if (!differs(one)) continue;
       mixed[one.name] = Object.create(null);
       for (const { key, objects } of one.uses) mixed[one.name][objects[0].name] = round(key.value);
@@ -128,5 +132,8 @@
   const restore = (items, saved) => { for (const one of items) for (const use of one.uses) use.key.value = kept(one, use, saved); };
   const matches = (items, saved) => items.every((one) => one.uses.every((use) => round(use.key.value) === round(kept(one, use, saved))));
 
-  root.Keys = { ValuesError, byMesh, byName, locked, round, value, differs, changed, set, reset, write, parse, apply, snapshot, restore, matches };
+  /** 2つの控えが、このモデルでは同じ値になるか。 */
+  const equal = (items, a, b) => items.every((one) => one.uses.every((use) => round(kept(one, use, a)) === round(kept(one, use, b))));
+
+  root.Keys = { ValuesError, byMesh, byName, locked, round, value, differs, changed, set, reset, write, parse, apply, snapshot, restore, matches, equal };
 })(globalThis);

@@ -66,6 +66,9 @@ const refuse = (text, message) => assert.throws(() => Keys.parse(text), (e) => e
   assert(items.every((item) => !Keys.changed(item)));
   Keys.restore(items, saved);
   assert.deepEqual([...items[0].uses.map((use) => use.key.value), Keys.value(items[1])], [0, 0.6, -0.5]);
+  // 今のモデルに無い名前の値は、書き直しても残る
+  const merged = Keys.snapshot(items, { values: { 鼻: 0.3, 頬: 1 }, mixed: { 頬: { 頭: 1 }, 鼻: { 頭: 0.3 } } });
+  assert.deepEqual([merged.values.鼻, merged.values.頬, Object.keys(merged.mixed)], [0.3, -0.5, ['鼻', '目']]);
   delete saved.values.頬;
   Keys.restore(items, saved);
   assert.equal(Keys.value(items[1]), 0.35);

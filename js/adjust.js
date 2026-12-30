@@ -1,10 +1,11 @@
 /*
  * シェイプキーの調整。スライダーを並べ、値を書き出したり読み込んだりする。計算は keys.js が行う。
  *
- *   const adjust = new Adjust({ redraw, say })  // redraw(objects) は形の描き直し、say は app.js のお知らせ
+ *   const adjust = new Adjust({ redraw, say, tell })  // redraw(objects) は形の描き直し、say と tell は app.js のお知らせ
  *   adjust.open(scene, fileName)                // ファイルを開いたとき
  *   adjust.show()                               // 表示言語を変えたときなど、作り直すとき
  *   adjust.onChange = () => {}                  // 値が変わったときに呼ばれる
+ *   adjust.onBulk = () => {}                    // 値をまとめて変える直前に呼ばれる
  */
 (function (root) {
   'use strict';
@@ -20,11 +21,11 @@
   const digits = (value) => (Number(value.toFixed(2)) === value ? value.toFixed(2) : String(value));
 
   class Adjust {
-    constructor({ redraw, say }) {
-      Object.assign(this, { redraw, say, objects: [], items: [], fileName: '' });
+    constructor({ redraw, say, tell }) {
+      Object.assign(this, { redraw, say, tell, objects: [], items: [], fileName: '' });
       $('#link').addEventListener('change', () => this.show());
       $('#search').addEventListener('input', () => this.show());
-      $('#resetKeys').addEventListener('click', () => { for (const item of this.items) Keys.reset(item); this.changed(this.items); });
+      $('#resetKeys').addEventListener('click', () => { this.onBulk?.(); for (const item of this.items) Keys.reset(item); this.changed(this.items); });
       $('#copyValues').addEventListener('click', () => this.checked(() => this.copy()));
       $('#saveValues').addEventListener('click', () => this.checked(() => this.save()));
       $('#loadValues').addEventListener('click', () => {
@@ -119,7 +120,7 @@
       } catch (e) { // http: では clipboard が無い
         if (!copyOldWay(text)) { this.say('Could not copy the values. Use "Save to file" instead.'); return; }
       }
-      this.say('The values were copied.');
+      this.tell('The values were copied.');
     }
 
     save() {
@@ -138,7 +139,9 @@
     load(text) {
       let result;
       try {
-        result = Keys.apply(this.items, Keys.parse(text));
+        const values = Keys.parse(text);
+        this.onBulk?.();
+        result = Keys.apply(this.items, values);
       } catch (e) {
         if (!(e instanceof Keys.ValuesError)) throw e;
         this.fail(e.message, ...e.values);

@@ -34,7 +34,10 @@
       for (const file of pictures) textures.set(file.name.toLowerCase(), file);
       await view.loadTextures(textures);
       refresh();
-      if (blends.length) view.fit(); // 詳細パネルが出て、モデルを描く場所の形が変わった後に合わせ直す
+      if (blends.length) { // 詳細パネルが出て、モデルを描く場所の形が変わった後に合わせ直す
+        redrawNow(); // 前回の値に戻した形で合わせる
+        view.fit();
+      }
       if (blends.length > 1) say('The folder has {0} .blend files. The newest one, "{1}", was opened.', blends.length, fileName);
       else if (!scene.objects.length) say('This file has no mesh to show.');
     } catch (e) {
@@ -70,6 +73,17 @@
   /** 「文, 値...」で1文、「[文, 値...], ...」で1行ずつ並べて知らせる。null で消す。 */
   function say(...entry) {
     message = entry[0] ? entry : null;
+    showMessage();
+  }
+
+  /** 読むだけでよいお知らせ。しばらくすると消える。 */
+  function tell(...entry) {
+    say(...entry);
+    const mine = message;
+    setTimeout(() => { if (message === mine) say(null); }, 8000);
+  }
+
+  function showMessage() {
     $('#message').hidden = !message;
     if (message) $('#message p').textContent = Array.isArray(message[0]) ? message.map((line) => t(...line)).join('\n') : t(...message);
   }
@@ -90,7 +104,7 @@
     }
     $('#file').textContent = fileName;
     document.title = ready ? `${fileName} - Blend File Web Viewer` : 'Blend File Web Viewer';
-    if (message) say(...message);
+    showMessage();
     if (!ready) return;
 
     const triangles = scene.objects.reduce((sum, o) => sum + (view.isVisible(o) ? o.shape.corners.length / 3 : 0), 0);
@@ -116,9 +130,10 @@
 
   let queued = new Set();
   function redraw(objects) {
-    if (!queued.size) requestAnimationFrame(() => { const list = queued; queued = new Set(); for (const o of list) view.update(o); });
+    if (!queued.size) requestAnimationFrame(redrawNow);
     for (const o of objects) queued.add(o);
   }
+  function redrawNow() { const list = queued; queued = new Set(); for (const o of list) view.update(o); }
 
   // ---- 縦長の画面の配置。詳細パネルの欄を、タブで1つずつ見せる(style.css の 700px)
 
@@ -151,8 +166,8 @@
     button('menu').setAttribute('aria-expanded', String(open));
   }
 
-  const adjust = new Adjust({ redraw, say });
-  const candidates = new Candidates({ adjust, say });
+  const adjust = new Adjust({ redraw, say, tell });
+  const candidates = new Candidates({ adjust, say, tell });
 
   const reference = new Reference({ view, say });
   function showViews() {

@@ -51,8 +51,9 @@ body.dropping #canvas { opacity: .6; }
 #candidates { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 #candidates button { max-width: 100%; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; text-overflow: ellipsis; }
 #candidates button[aria-pressed=true] { border-color: var(--accent); }
+#panel #autosave { margin-top: 6px; }
 #candidateName { flex: 1 1 6em; }
-#locked, #sheetHidden { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+#locked, #sheetHidden, #panel #autosave { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
 #panel #search { flex: 1 1 6em; }
 #keys h3 { margin: 8px 0 2px; color: var(--dim); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .key { display: grid; grid-template-columns: 1fr 5em 28px; align-items: center; column-gap: 4px; padding: 3px 0; }
