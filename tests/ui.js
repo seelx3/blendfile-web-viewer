@@ -42,6 +42,12 @@ async function check(browser, name, options) {
   await page.setInputFiles('#picker', sample);
   await page.waitForSelector('#sliders .key');
 
+  // 長押しで文字の選択が始まらない。入力欄では選べる。パソコンでは、欄の文字も選べる
+  const selects = (id) => page.locator(id).evaluate((e) => getComputedStyle(e).userSelect);
+  for (const id of ['#canvas', '#file', '#language [data-language=ja]', '#views button >> nth=0']) assert.equal(await selects(id), 'none', id);
+  for (const id of ['#search', '#candidateName', '#valuesText', '#message p']) assert.equal(await selects(id), 'text', id);
+  assert.equal(await selects('#objects li >> nth=0'), name === 'phone' ? 'none' : 'text');
+
   // 面の裏側は、はじめは隠れている
   assert.equal(await page.getAttribute('[data-cmd=backs]', 'aria-pressed'), 'true');
 
