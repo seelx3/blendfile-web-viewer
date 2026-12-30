@@ -271,79 +271,116 @@ async function check(browser, name, options) {
   await page.click('[data-cmd=ortho]');
   await fit();
 
-  // 候補。切り替えても視点は変わらず、残していない値にも戻れる
+  // 候補。動かした値は選んでいる候補に入り、切り替えても視点は変わらない
   const chip = (label) => page.locator(`#candidates button:text-is("${label}")`);
   const chips = () => page.locator('#candidates button').allTextContents();
-  await tab('adjust');
-  await page.click('#resetKeys');
-  await tab('compare');
-  await chip('初期値').click();
+  const choose = async (label) => { await tab('compare'); await chip(label).click(); };
+  const chosen = () => page.locator('#candidates [aria-pressed=true]').textContent();
+  const eye = () => number('目_大きさ').inputValue(), cheek = () => number('頬_幅').inputValue(), mouth = () => number('口_開き').inputValue();
+  const keep = async (text) => { await tab('compare'); await page.fill('#candidateName', text); await page.press('#candidateName', 'Enter'); };
+  const undo = async () => { await tab('compare'); await page.click('#undo'); };
+  const reopen = async () => {
+    await page.reload();
+    await page.setInputFiles('#picker', sample);
+    await page.waitForSelector('#sliders .key');
+  };
+  await choose('初期値');
+  assert(await page.locator('#candidateTools').isHidden());
   const canvas = await page.locator('#canvas').boundingBox();
   await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + 60);
   await page.mouse.down();
   await page.mouse.move(canvas.x + canvas.width / 2 + 60, canvas.y + 80, { steps: 4 });
   await page.mouse.up();
   const initial = await frame();
+  if (await chip('調整中').count()) { await choose('調整中'); await page.click('#remove'); await page.click('#removeNow'); }
+  assert.deepEqual(await chips(), ['初期値']);
+
+  // 「初期値」から動かすと「調整中」になり、名前を付けて残すと候補になる
   await type('目_大きさ', '0.8');
-  assert.deepEqual(await chips(), ['初期値(変更あり)']);
-  await tab('compare');
-  await page.fill('#candidateName', '大きい目');
-  await page.press('#candidateName', 'Enter');
+  assert.deepEqual([await chips(), await chosen()], [['初期値', '調整中'], '調整中']);
+  await keep('大きい目');
+  assert.deepEqual([await chips(), await chosen()], [['初期値', '大きい目'], '大きい目']);
   const large = await frame();
-  await type('頬_幅', '0.5');
-  await tab('compare');
-  await page.click('#candidateForm button');
-  assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1']);
-  await type('口_開き', '0.5');
-  await tab('compare');
-  await chip('大きい目').click();
-  assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1', '調整中']);
+  await keep('');
+  await type('頬_幅', '0.5'); // 候補1だけが変わる
+  assert.deepEqual([await chips(), await chosen()], [['初期値', '大きい目', '候補1'], '候補1']);
+  await choose('大きい目');
+  assert.equal(await cheek(), '0.00');
   await same(large, '候補の形か視点が違う');
-  await tab('compare');
-  await chip('初期値').click();
+  await choose('初期値');
   await same(initial, '初期値の形か視点が違う');
-  await tab('compare');
-  await chip('調整中').click();
-  assert.equal(await number('口_開き').inputValue(), '0.50');
-  await tab('compare');
-  assert.equal(await chip('調整中').getAttribute('aria-pressed'), 'true');
-  await type('口_開き', '0.6');
-  await tab('compare');
-  await chip('調整中').click();
-  await chip('大きい目').click();
-  await type('口_開き', '0.9'); // 「調整中」があるときに別の値を作っても、押すたびに行き来できる
-  for (const value of ['0.60', '0.90', '0.60']) {
-    await tab('compare');
-    await chip('調整中').click();
-    assert.equal(await number('口_開き').inputValue(), value);
-  }
-  await tab('compare');
-  await page.fill('#candidateName', '大きい目');
-  await page.press('#candidateName', 'Enter');
+  await choose('候補1');
+  assert.equal(await cheek(), '0.50');
+  await keep('大きい目');
   assert.match(await message(), /すでにあります/);
   await page.click('#dismiss');
-  await tab('compare');
-  await chip('候補1').click();
+
+  // 「元に戻す」。選んだ時点か、まとめて変える前に戻る
+  await choose('大きい目');
+  await choose('候補1');
+  assert(await page.locator('#undo').isDisabled());
   await type('頬_幅', '0.6');
+  await type('目_大きさ', '-1');
   await tab('compare');
   await page.locator('#candidates').scrollIntoViewIfNeeded();
   await shot('candidates');
-  await tab('compare');
-  await page.click('#overwrite');
-  assert(await page.locator('#overwrite').isDisabled());
+  await undo();
+  assert.deepEqual([await eye(), await cheek(), await chosen()], ['0.80', '0.50', '候補1']);
+  await type('頬_幅', '0.6');
+  await tab('adjust');
+  await page.click('#resetKeys');
+  assert.equal(await eye(), '0.00');
+  await undo();
+  assert.deepEqual([await eye(), await cheek()], ['0.80', '0.60']);
+  await load(values({ 目_大きさ: -0.3 }));
+  await page.click('#dismiss');
+  await undo();
+  assert.equal(await eye(), '0.80');
 
-  // 同じ名前のファイルを開き直すと、候補が戻る
-  await page.reload();
-  await page.setInputFiles('#picker', sample);
-  await page.waitForSelector('#sliders .key');
-  assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1']);
-  await tab('compare');
-  await chip('候補1').click();
-  assert.equal(await number('頬_幅').inputValue(), '0.60');
-  await tab('compare');
+  // 前の「調整中」があるときに「初期値」から別の値を作っても、前の値は候補として残る
+  await choose('初期値');
+  await type('口_開き', '0.4');
+  await choose('初期値');
+  await type('口_開き', '0.9');
+  assert.match(await message(), /「候補2」として残しました/);
+  await page.click('#dismiss');
+  assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1', '候補2', '調整中']);
+  await undo();
+  assert.deepEqual([await chosen(), await mouth()], ['初期値', '0.00']);
+  await choose('候補2');
+  assert.equal(await mouth(), '0.40');
+  await choose('初期値');
+  await type('口_開き', '0.7');
+
+  // 動かした直後に閉じても、開き直すと続きから始まる
+  await reopen();
+  assert.deepEqual([await chosen(), await mouth()], ['調整中', '0.70']);
+  assert.match(await message(), /前回の「調整中」/);
+  await shot('continued');
+  await page.click('#dismiss');
+  await choose('候補1');
+  await type('頬_幅', '-0.45');
+  await page.waitForTimeout(700); // 閉じるときの保存に頼らず、時間がたてば保存される
+  assert.match(await page.evaluate((file) => localStorage.getItem(`blend-viewer.candidates:${file}`), path.basename(sample)), /-0\.45/);
+  await reopen();
+  assert.deepEqual([await chosen(), await eye(), await cheek()], ['候補1', '0.80', '-0.45']);
+
+  // 別のタブで変えた候補が、こちらにも出る
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.setInputFiles('#picker', sample);
+  await other.waitForSelector('#sliders .key');
+  const theirs = other.locator('#sliders .key', { has: other.locator('span:text-is("頬_幅")') }).locator('input[type=number]');
+  if (name === 'phone') await other.click('#tabs [data-tab=adjust]').catch(() => {});
+  await theirs.evaluate((e) => { e.value = '0.25'; e.dispatchEvent(new Event('change')); });
+  await page.waitForFunction(() => [...document.querySelectorAll('#sliders input[type=number]')].some((e) => e.value === '0.25'));
+  await other.close();
+
+  // 削除すると「初期値」に戻る。ほかのファイルには影響しない
+  await choose('候補1');
   await page.click('#remove');
   await page.click('#removeNow');
-  assert.deepEqual(await chips(), ['初期値', '大きい目']);
+  assert.deepEqual([await chips(), await chosen()], [['初期値', '大きい目', '候補2', '調整中'], '初期値']);
   await page.setInputFiles('#picker', { name: 'other.blend', mimeType: '', buffer: fs.readFileSync(sample) });
   await page.waitForFunction(() => document.querySelector('#file').textContent === 'other.blend');
   assert.deepEqual(await chips(), ['初期値']);

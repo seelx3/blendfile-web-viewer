@@ -47,7 +47,9 @@ On a phone, the model is shown above and the sliders below it. The tabs switch b
 
 Shape keys with exactly the same name are moved with one slider, whose range covers the smallest minimum and the largest maximum among them. Turn off "Move keys with the same name together" to move them mesh by mesh. You can also type a value, and "↺" puts it back to the value saved in the file.
 
-"Keep the current values" adds a candidate. Tap a candidate to switch to it; the view stays where it is. Values you have not kept stay available as "Unsaved" until you open another file. Candidates are saved in your browser for each file name, so they are not shared between devices, and clearing the site's data deletes them.
+"Keep the current values" adds a candidate. Tap a candidate to switch to it; the view stays where it is. Changes are saved automatically in the selected candidate, and "Undo changes" goes back to its values when you selected it, or before the last "Reset all" or "Load". To try a variation without changing a candidate, press "Keep the current values" first. "Initial values" are never overwritten; changes from there are saved as "Unsaved".
+
+When you open a file with the same name again, you continue from the last values. Candidates are saved in your browser for each file name, so they are not shared between devices, and clearing the site's data deletes them.
 
 "Copy values" and "Save to file" write the values of all shape keys as JSON, including those you have not changed. "Load" reads them back, from pasted text or a file, and lists the names that the model does not have.
 

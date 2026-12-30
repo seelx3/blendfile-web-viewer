@@ -62,7 +62,8 @@
     <details id="objects" data-page="about" open><summary>Objects</summary><ul></ul></details>
     <details id="compare" data-page="compare" open><summary>Candidates</summary>
       <div id="candidates" role="group" aria-label="Candidates"></div>
-      <div id="candidateTools" class="tools" hidden><button id="overwrite">Overwrite with the current values</button><button id="remove">Delete</button></div>
+      <p id="autosave">Changes are saved automatically in the selected candidate.</p>
+      <div id="candidateTools" class="tools" hidden><button id="undo">Undo changes</button><button id="remove">Delete</button></div>
       <form id="candidateForm" class="tools"><input id="candidateName" type="text" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off"><button>Keep the current values</button></form>
       <div class="tools"><button id="copyValues">Copy values</button><button id="saveValues">Save to file</button><button id="loadValues">Load</button></div>
     </details>

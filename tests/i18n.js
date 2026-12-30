@@ -16,7 +16,7 @@ for (const [, text] of html.matchAll(/ (?:title|aria-label|placeholder)="([^"]+)
 used.add(html.match(/name="description" content="([^"]+)"/)[1]);
 for (const name of ['app', 'adjust', 'blend', 'candidates', 'keys', 'mesh', 'reference', 'scene']) {
   const code = read(`js/${name}.js`);
-  for (const [, text] of code.matchAll(/(?:\bsay|\bfail|\bnote|\bt|BlendError|ValuesError|\[e\.message, \.\.\.e\.values\] :) ?[([]'((?:[^'\\]|\\.)*)'/g)) used.add(unescape(text));
+  for (const [, text] of code.matchAll(/(?:\bsay|\btell|\bfail|\bnote|\bt|BlendError|ValuesError|\[e\.message, \.\.\.e\.values\] :) ?[([]'((?:[^'\\]|\\.)*)'/g)) used.add(unescape(text));
   for (const [, a, b] of code.matchAll(/\bt\(\w+ \? '([^']+)' : '([^']+)'\)/g)) used.add(a).add(b);
   for (const [, text] of code.matchAll(/(?:missing|failed): '((?:[^'\\]|\\.)*)'/g)) used.add(unescape(text));
 }
