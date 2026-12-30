@@ -59,7 +59,7 @@
       this.draft = valid(last?.draft) ? last.draft : null;
       const active = (last?.onDraft ? this.draft : this.list.find((one) => one.name === last?.name)) || INITIAL;
       this.use(active);
-      if (active !== INITIAL) this.tell('Continued from "{0}". Choose "Initial values" to see the values in the file.', this.label(active));
+      if (active !== INITIAL && this.adjust.items.length) this.tell('Continued from "{0}". Choose "Initial values" to see the values in the file.', this.label(active));
     }
 
     read() {
