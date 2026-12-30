@@ -1,4 +1,4 @@
-/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js、候補の比較は candidates.js が受け持つ。 */
+/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js、候補の比較は candidates.js、下絵は reference.js が受け持つ。 */
 (function () {
   'use strict';
 
@@ -109,6 +109,7 @@
     $('#images').hidden = !view.images.size;
     $('#images ul').replaceChildren(...[...view.images].map(([image, { state }]) => element('li', image.name, ...(states[state] ? [element('small', t(states[state], image.fileName))] : []))));
     adjust.show();
+    showViews();
   }
 
   let queued = new Set();
@@ -119,6 +120,13 @@
 
   const adjust = new Adjust({ redraw, say });
   const candidates = new Candidates({ adjust, say });
+
+  const reference = new Reference({ view, say });
+  function showViews() {
+    document.querySelector('[data-cmd=ortho]').setAttribute('aria-pressed', String(view.isOrthographic));
+    reference.show();
+  }
+  view.onLook = showViews;
 
   // ---- 操作
 
@@ -134,6 +142,10 @@
     bones: () => { view.showBones = flip('bones'); view.toggle(); },
     grid: () => { view.showGrid = flip('grid'); view.toggle(); },
     fit: () => view.fit(),
+    front: () => view.look('front'),
+    side: () => view.look('side'),
+    diagonal: () => view.look('diagonal'),
+    ortho: () => view.setOrthographic(!view.isOrthographic),
     panel: () => { flip('panel'); refresh(); },
     help: () => $('#help').showModal(),
   };
@@ -155,7 +167,7 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); commands.open(); return; }
     if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=search], input[type=text], input[type=number], select')) return;
     if (event.key === '?') commands.help();
-    const cmd = { f: 'fit', w: 'wireframe', c: 'backs', b: 'bones', g: 'grid', p: 'panel' }[event.key.toLowerCase()];
+    const cmd = { f: 'fit', w: 'wireframe', c: 'backs', b: 'bones', g: 'grid', p: 'panel', 1: 'front', 3: 'side', 5: 'ortho' }[event.key.toLowerCase()];
     if (cmd && scene) commands[cmd]();
   });
 

@@ -7,8 +7,8 @@
  */
 export {
   AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, FrontSide, GridHelper, Group,
-  HemisphereLight, LineBasicMaterial, LineSegments, Matrix4, Box3, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
-  RepeatWrapping, Scene, SRGBColorSpace, Texture, Vector3, WebGLRenderer,
+  HemisphereLight, LineBasicMaterial, LineSegments, Matrix4, Box3, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera,
+  PlaneGeometry, RepeatWrapping, Scene, SRGBColorSpace, Texture, Vector3, WebGLRenderer,
 } from 'three';
 export { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 export { TGALoader } from 'three/examples/jsm/loaders/TGALoader.js';

@@ -15,6 +15,8 @@ Preview Blender `.blend` files in your browser, without installing Blender. It i
 - Show the saved pose, and move shape keys with sliders
 - Move shape keys with the same name in several meshes together, such as the face, eyes, and eyelashes
 - Keep several sets of values as named candidates, and switch between them to compare
+- View from the front, side, or diagonal, with an orthographic view
+- Lay your own front and side drawings over the model as reference images
 - Copy or save the shape key values as JSON, and load them again
 - Show or hide objects, back faces, bones, the wireframe, and the grid
 - List what could not be reproduced for each file
@@ -56,6 +58,12 @@ Shape keys with exactly the same name are moved with one slider, whose range cov
 }
 ```
 
+### Reference images
+
+Under "Reference images", choose an image for the front or for the side. The view switches to the orthographic view from that direction, and the image is laid over the model. You can adjust its opacity, size, and position, and flip it if it faces the other way. "Fit to the current view" places it again in the middle of what you see, so zoom in on the face first if the drawing shows only the face.
+
+The image follows the model when you pan or zoom. It is hidden while you look from any other direction or in the perspective view; press "Front" or "Side" to bring it back. Reference images are not saved, so choose them again after you reload the page.
+
 ## Notes
 
 - This is an early version. It has been checked with files saved by Blender 2.80 to 5.3.
@@ -68,7 +76,7 @@ Shape keys with exactly the same name are moved with one slider, whose range cov
 
 ## Development
 
-`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
+`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/reference.js` is the interface for reference images. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
 
 - `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. It needs Node.js and the `bpy` package.
 - `node tests/keys.js` checks how shape keys are grouped, and how their values are written and read.

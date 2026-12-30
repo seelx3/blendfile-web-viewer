@@ -5,11 +5,17 @@
  *   view.show(scene)                 // 表示を差し替えて、全体が入るように合わせる
  *   await view.loadTextures(files)   // files は小文字のファイル名 → File。view.images に結果が入る
  *   view.update(object)              // シェイプキーの値を変えた後に呼ぶ
+ *   view.look('front')               // 'front' | 'side' | 'diagonal'。大きさと中心は変えない
+ *   view.setOrthographic(true)       // 平行投影への切り替え
+ *   view.setSheet('front', canvas)   // 下絵。view.sheets.front の size などを変えたら view.draw()
  */
 (function (root) {
   'use strict';
 
   const { THREE } = root;
+
+  // 中心から見たカメラの向き。Blender のテンキー1(正面)、3(横)と同じ
+  const DIRECTIONS = { front: [0, 0, 1], side: [1, 0, 0], diagonal: [Math.SQRT1_2, 0, Math.SQRT1_2] };
 
   class View {
     constructor(canvas) {
@@ -17,16 +23,19 @@
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
       this.renderer.setClearColor(0x262626);
       this.stage = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(30, 1, 0.01, 1000);
+      this.perspective = new THREE.PerspectiveCamera(30, 1, 0.01, 1000);
+      this.orthographic = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000);
+      this.camera = this.perspective;
       this.controls = new THREE.OrbitControls(this.camera, canvas);
       this.controls.screenSpacePanning = true;
-      this.controls.addEventListener('change', () => this.draw());
+      this.controls.addEventListener('change', () => { this.draw(); this.onLook?.(); });
 
       // 光はカメラについて動かし、どこから見ても暗くならないようにする
-      this.stage.add(new THREE.HemisphereLight(0xffffff, 0x9a9696, 1.9), this.camera);
+      this.stage.add(new THREE.HemisphereLight(0xffffff, 0x9a9696, 1.9), this.perspective, this.orthographic);
       const key = new THREE.DirectionalLight(0xffffff, 1.25);
       key.position.set(-0.6, 0.8, 1);
-      this.camera.add(key, key.target);
+      this.light = new THREE.Group().add(key, key.target);
+      this.camera.add(this.light);
 
       // Blender はZが上、three.js はYが上
       this.world = new THREE.Group();
@@ -41,6 +50,7 @@
       this.mode = 'lit';
       this.items = [];
       this.boneLines = [];
+      this.sheets = { front: null, side: null }; // 下絵。{ mesh, center, height, opacity, size, x, y, flip }
       this.images = new Map(); // scene.js の画像 → { state: 'ok' | 'missing' | 'failed', texture }
       this.clear();
       new ResizeObserver(() => this.resize()).observe(canvas);
@@ -246,16 +256,109 @@
       const box = this.bounds();
       if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
       const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-      const tan = Math.tan((this.camera.fov * Math.PI) / 360), reach = Math.max(size.x, size.y, size.z) || 1;
-      const distance = Math.max(size.y / 2 / tan, size.x / 2 / tan / this.camera.aspect) * 1.15 + size.z / 2;
-      this.camera.near = reach / 200;
-      this.camera.far = distance + reach * 50;
-      this.camera.position.set(center.x, center.y, center.z + Math.max(distance, reach * 0.1));
-      this.camera.updateProjectionMatrix();
-      this.controls.target.copy(center);
-      this.controls.update();
-      this.placeGrid(reach);
+      const aspect = this.canvas.clientWidth / this.canvas.clientHeight || 1;
+      this.reach = Math.max(size.x, size.y, size.z) || 1;
+      const half = Math.max(size.y / 2, size.x / 2 / aspect) * 1.15;
+      this.frame(center, new THREE.Vector3(...DIRECTIONS.front), Math.max(half, this.reach * 0.03), size.z / 2);
+      this.placeGrid(this.reach);
       this.draw();
+    }
+
+    /** 中心の位置で上下に half ずつ見えるように、direction の側からカメラを向ける。 */
+    frame(center, direction, half, margin = 0) {
+      const { perspective, orthographic, reach } = this;
+      const distance = half / Math.tan((perspective.fov * Math.PI) / 360) + margin;
+      perspective.near = reach / 200;
+      perspective.far = distance + reach * 50;
+      // 平行投影では、カメラより手前にあるものも描く
+      orthographic.near = -reach * 50;
+      orthographic.far = distance + reach * 50;
+      orthographic.top = half;
+      orthographic.zoom = 1;
+      this.camera.position.copy(center).addScaledVector(direction, distance);
+      this.controls.target.copy(center);
+      this.shape();
+      this.controls.update();
+      this.draw();
+      this.onLook?.();
+    }
+
+    /** 画面の縦横比に合わせる。 */
+    shape() {
+      const { perspective, orthographic: o } = this, aspect = this.canvas.clientWidth / this.canvas.clientHeight || 1;
+      perspective.aspect = aspect;
+      o.bottom = -o.top;
+      o.right = o.top * aspect;
+      o.left = -o.right;
+      perspective.updateProjectionMatrix();
+      o.updateProjectionMatrix();
+    }
+
+    /** 中心の位置で、画面の上半分に見えている高さ。 */
+    halfHeight() {
+      const { camera, orthographic: o, controls } = this;
+      return camera === o ? o.top / o.zoom : camera.position.distanceTo(controls.target) * Math.tan((camera.fov * Math.PI) / 360);
+    }
+
+    direction() { return this.camera.position.clone().sub(this.controls.target).normalize(); }
+
+    look(name) { this.frame(this.controls.target.clone(), new THREE.Vector3(...DIRECTIONS[name]), this.halfHeight()); }
+
+    get isOrthographic() { return this.camera === this.orthographic; }
+
+    setOrthographic(on) {
+      if (on === this.isOrthographic) return;
+      const half = this.halfHeight(), direction = this.direction();
+      this.camera = this.controls.object = on ? this.orthographic : this.perspective;
+      this.camera.add(this.light);
+      this.frame(this.controls.target.clone(), direction, half);
+    }
+
+    // ---- 下絵
+
+    /** 今、下絵を重ねられる向きなら、その名前。 */
+    facing() {
+      if (!this.isOrthographic) return null;
+      const direction = this.direction();
+      return ['front', 'side'].find((name) => direction.dot(new THREE.Vector3(...DIRECTIONS[name])) > 0.99999) || null;
+    }
+
+    /** picture が null なら外す。画像を替えても、位置や大きさは保つ。 */
+    setSheet(name, picture) {
+      const old = this.sheets[name];
+      if (old) { old.mesh.material.map.dispose(); old.mesh.material.dispose(); old.mesh.geometry.dispose(); old.mesh.removeFromParent(); }
+      this.sheets[name] = null;
+      if (picture) {
+        const map = new THREE.CanvasTexture(picture);
+        map.colorSpace = THREE.SRGBColorSpace;
+        const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(picture.width / picture.height, 1), material);
+        mesh.renderOrder = 2;
+        if (name === 'side') mesh.rotation.y = Math.PI / 2;
+        this.stage.add(mesh);
+        this.sheets[name] = { opacity: 50, flip: false, ...old, mesh };
+        if (!old) this.placeSheet(name);
+      }
+      this.draw();
+    }
+
+    /** 今見えている範囲の中央に、縦いっぱいより少し小さく置く。位置と大きさ(%)は、ここが基準になる。 */
+    placeSheet(name) {
+      Object.assign(this.sheets[name], { center: this.controls.target.clone(), height: this.halfHeight() * 1.6, size: 100, x: 0, y: 0 });
+      this.draw();
+    }
+
+    updateSheets() {
+      const facing = this.facing();
+      for (const [name, sheet] of Object.entries(this.sheets)) {
+        if (!sheet) continue;
+        const { mesh, center, height, size, x, y } = sheet, scale = (height * size) / 100;
+        mesh.visible = name === facing;
+        mesh.material.opacity = sheet.opacity / 100;
+        mesh.scale.set(sheet.flip ? -scale : scale, scale, 1);
+        const right = (x / 100) * height;
+        mesh.position.set(center.x + (name === 'front' ? right : 0), center.y + (y / 100) * height, center.z - (name === 'side' ? right : 0));
+      }
     }
 
     placeGrid(reach) {
@@ -274,14 +377,13 @@
       if (!width || !height) return;
       this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       this.renderer.setSize(width, height, false);
-      this.camera.aspect = width / height;
-      this.camera.updateProjectionMatrix();
+      this.shape();
       this.draw();
     }
 
     draw() {
       if (this.pending) return;
-      this.pending = requestAnimationFrame(() => { this.pending = 0; this.renderer.render(this.stage, this.camera); });
+      this.pending = requestAnimationFrame(() => { this.pending = 0; this.updateSheets(); this.renderer.render(this.stage, this.camera); });
     }
   }
 

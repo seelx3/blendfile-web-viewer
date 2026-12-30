@@ -27,8 +27,9 @@ async function check(browser, name, options) {
   await page.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
   await page.click('[data-language=ja]');
   const shot = async (label) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}-${label}.png`) }); };
-  const frame = async () => { await page.waitForTimeout(150); return (await page.locator('#stage').screenshot()).toString('base64'); };
-  const key = (label) => page.locator('.key', { has: page.locator(`span:text-is("${label}")`) });
+  const frame = async () => { await page.waitForTimeout(150); return (await page.locator('#stage').screenshot({ style: '#views, #message { visibility: hidden }' })).toString('base64'); };
+  const same = async (expected, text) => assert(await frame() === expected, text); // 画像を丸ごと表示させない
+  const key = (label) => page.locator('#sliders .key', { has: page.locator(`span:text-is("${label}")`) });
   const number = (label) => key(label).locator('input[type=number]');
   const type = async (label, value) => { await number(label).fill(value); await number(label).press('Enter'); };
   const read = async () => JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
@@ -37,10 +38,10 @@ async function check(browser, name, options) {
   const values = (map) => JSON.stringify({ format: 'blend-shape-values', version: 1, file: 'x.blend', values: map });
 
   await page.setInputFiles('#picker', sample);
-  await page.waitForSelector('.key');
+  await page.waitForSelector('#sliders .key');
 
   // 連動。4つのメッシュの「目_大きさ」が1本になる
-  assert.deepEqual(await page.locator('.key span').allTextContents(), ['目_大きさ', '頬_幅', '口_開き', 'まつげ_長さ']);
+  assert.deepEqual(await page.locator('#sliders .key span').allTextContents(), ['目_大きさ', '頬_幅', '口_開き', 'まつげ_長さ']);
   assert(await key('目_大きさ').locator('small').isVisible(), '値の食い違いを示していない');
   await shot('opened');
 
@@ -82,7 +83,7 @@ async function check(browser, name, options) {
   // メッシュごと
   await page.uncheck('#link');
   assert.deepEqual(await page.locator('#sliders h3').allTextContents(), ['まつげ', '瞳.L', '瞳.R', '頭']);
-  assert.equal(await page.locator('.key').count(), 9);
+  assert.equal(await page.locator('#sliders .key').count(), 9);
   await shot('by-mesh');
   await page.click('#resetKeys');
   assert.equal(await key('目_大きさ').first().locator('input[type=number]').inputValue(), '0.35');
@@ -113,6 +114,79 @@ async function check(browser, name, options) {
   await shot('loaded');
   await page.click('#dismiss');
 
+  // 視点と平行投影。向きだけが変わり、押し直せば同じ表示に戻る
+  await page.click('[data-cmd=fit]');
+  const front = await frame();
+  await page.click('[data-cmd=diagonal]');
+  assert.notEqual(await frame(), front);
+  await page.click('[data-cmd=front]');
+  await same(front);
+  await page.click('[data-cmd=ortho]');
+  await page.click('[data-cmd=side]');
+  const bare = await frame();
+  await page.click('[data-cmd=diagonal]');
+  const diagonal = await frame();
+  await page.click('[data-cmd=ortho]');
+
+  // 下絵。左上だけが緑の、赤い絵を重ねる。選ぶと、見える視点に切り替わる
+  const picture = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 }), c = canvas.getContext('2d');
+    c.fillStyle = '#f00'; c.fillRect(0, 0, 300, 400);
+    c.fillStyle = '#0f0'; c.fillRect(0, 0, 150, 200);
+    return canvas.toDataURL().split(',')[1];
+  }), 'base64');
+  const field = async (name, value) => { const input = page.locator(`[data-field=${name}] input[type=number]`); await input.fill(value); await input.press('Enter'); };
+  /** 3D表示の、中央から (x, y) 画素の位置の色。 */
+  const color = async (x, y) => page.evaluate(async ([data, dx, dy]) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+    c.drawImage(image, 0, 0);
+    const [r, g] = c.getImageData(image.width / 2 + dx, image.height / 2 + dy, 1, 1).data;
+    return r > 250 && g < 5 ? '赤' : g > 250 && r < 5 ? '緑' : 'ほか';
+  }, [await frame(), x, y]);
+  const corners = async () => [await color(-40, -40), await color(40, -40), await color(-40, 40)].join('');
+  for (const side of ['front', 'side']) {
+    await page.click(`[data-sheet=${side}]`);
+    await page.setInputFiles('#sheetFile', { name: 'a.png', mimeType: 'image/png', buffer: picture });
+    await page.waitForSelector('#sheetTools:not([hidden])');
+    assert.equal(await corners(), 'ほかほかほか');
+    await shot(`reference-${side}`);
+    await field('opacity', '100');
+    assert.equal(await corners(), '緑赤赤', side);
+    await page.check('#flipSheet');
+    assert.equal(await corners(), '赤緑赤', side);
+    await page.uncheck('#flipSheet');
+    await field('x', '30'); // 右へ動かすと、中央は緑の側になる
+    assert.equal(await color(20, -40), '緑', side);
+    await field('x', '0');
+    await field('y', '30');
+    assert.equal(await color(-40, 40), '赤', side);
+    await field('y', '-30');
+    assert.equal(await color(-40, 20), '緑', side);
+    await field('y', '0');
+  }
+  await field('opacity', '0');
+  await same(bare, '下絵が無いときと同じにならない');
+  await field('opacity', '100');
+  await page.click('[data-cmd=diagonal]');
+  await same(diagonal, '斜めで下絵が見えている');
+  assert(await page.locator('#sheetHidden').isVisible());
+  await page.click('[data-cmd=side]');
+  await page.click('[data-cmd=ortho]');
+  assert.equal(await color(-40, -40), 'ほか', '透視投影で下絵が見えている');
+  await page.click('[data-sheet=side]');
+  assert.equal(await corners(), '緑赤赤');
+  await page.setInputFiles('#sheetFile', { name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+  await page.waitForSelector('#message:not([hidden])');
+  assert.match(await message(), /bad\.png/);
+  await page.click('#dismiss');
+  for (const side of ['side', 'front']) { await page.click(`[data-sheet=${side}]`); await page.click('#removeSheet'); }
+  assert(await page.locator('#sheetTools').isHidden());
+  await page.click('[data-cmd=ortho]');
+  await page.click('[data-cmd=fit]');
+
   // 候補。切り替えても視点は変わらず、残していない値にも戻れる
   const chip = (label) => page.locator(`#candidates button:text-is("${label}")`);
   const chips = () => page.locator('#candidates button').allTextContents();
@@ -135,9 +209,9 @@ async function check(browser, name, options) {
   await type('口_開き', '0.5');
   await chip('大きい目').click();
   assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1', '調整中']);
-  assert.equal(await frame(), large, '候補の形か視点が違う');
+  await same(large, '候補の形か視点が違う');
   await chip('初期値').click();
-  assert.equal(await frame(), initial, '初期値の形か視点が違う');
+  await same(initial, '初期値の形か視点が違う');
   await chip('調整中').click();
   assert.equal(await number('口_開き').inputValue(), '0.50');
   assert.equal(await chip('調整中').getAttribute('aria-pressed'), 'true');
@@ -163,7 +237,7 @@ async function check(browser, name, options) {
   // 同じ名前のファイルを開き直すと、候補が戻る
   await page.reload();
   await page.setInputFiles('#picker', sample);
-  await page.waitForSelector('.key');
+  await page.waitForSelector('#sliders .key');
   assert.deepEqual(await chips(), ['初期値', '大きい目', '候補1']);
   await chip('候補1').click();
   assert.equal(await number('頬_幅').inputValue(), '0.60');
@@ -184,7 +258,8 @@ async function check(browser, name, options) {
   console.log(`OK ${name}`);
 }
 
-(async () => {
+// 控え(クリップボードなど)が混ざらないよう、別々のブラウザで同時に動かす
+Promise.all(Object.entries(SCREENS).map(async ([name, options]) => {
   const browser = await chromium.launch();
-  try { for (const [name, options] of Object.entries(SCREENS)) await check(browser, name, options); } finally { await browser.close(); }
-})().catch((e) => { console.error(e); process.exitCode = 1; });
+  try { await check(browser, name, options); } finally { await browser.close(); }
+})).catch((e) => { console.error(e); process.exitCode = 1; });
