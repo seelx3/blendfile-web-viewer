@@ -4,6 +4,7 @@
  *   const adjust = new Adjust({ redraw, say })  // redraw(objects) は形の描き直し、say は app.js のお知らせ
  *   adjust.open(scene, fileName)                // ファイルを開いたとき
  *   adjust.show()                               // 表示言語を変えたときなど、作り直すとき
+ *   adjust.onChange = () => {}                  // 値が変わったときに呼ばれる
  */
 (function (root) {
   'use strict';
@@ -68,6 +69,7 @@
         if (rows.length) out.push(...(objects ? [element('h3', { textContent: objects.map((o) => o.name).join(', ') })] : []), ...rows);
       }
       $('#sliders').replaceChildren(...out);
+      this.onChange?.();
     }
 
     row(item) {
@@ -87,6 +89,7 @@
         sync();
         // このキーで動く頂点の無いメッシュは、描き直さない
         this.redraw(item.uses.filter(({ key }) => key.moved.length).flatMap((use) => use.objects));
+        this.onChange?.();
       };
       slider.addEventListener('input', () => move(() => Keys.set(item, slider.valueAsNumber)));
       // 数字として読めない入力は、元の値に戻す

@@ -56,6 +56,21 @@ const refuse = (text, message) => assert.throws(() => Keys.parse(text), (e) => e
   assert.deepEqual([Keys.value(items[0]), Keys.value(items[1])], [1.5, -0.2]);
 }
 
+{ // 候補の控え。食い違いも残り、控えに無い項目は初期値に戻る
+  const items = Keys.byName(model());
+  items[0].uses[1].key.value = 0.6;
+  Keys.set(items[1], -0.5);
+  const saved = JSON.parse(JSON.stringify(Keys.snapshot(items)));
+  assert(Keys.matches(items, saved) && !Keys.matches(items, { values: {} }));
+  Keys.restore(items, { values: {} });
+  assert(items.every((item) => !Keys.changed(item)));
+  Keys.restore(items, saved);
+  assert.deepEqual([...items[0].uses.map((use) => use.key.value), Keys.value(items[1])], [0, 0.6, -0.5]);
+  delete saved.values.頬;
+  Keys.restore(items, saved);
+  assert.equal(Keys.value(items[1]), 0.35);
+}
+
 refuse('{"format":"blend-shape-values","ver', 'not JSON');
 for (const text of ['null', '3', '[]', '{"目":1}']) refuse(text, 'not a set');
 refuse('{"format":"blend-shape-values","version":2,"values":{}}', 'version');

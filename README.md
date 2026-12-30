@@ -14,6 +14,7 @@ Preview Blender `.blend` files in your browser, without installing Blender. It i
 - Show meshes with their materials and textures (packed in the file, or added as separate images)
 - Show the saved pose, and move shape keys with sliders
 - Move shape keys with the same name in several meshes together, such as the face, eyes, and eyelashes
+- Keep several sets of values as named candidates, and switch between them to compare
 - Copy or save the shape key values as JSON, and load them again
 - Show or hide objects, back faces, bones, the wireframe, and the grid
 - List what could not be reproduced for each file
@@ -42,6 +43,8 @@ If the textures are separate files, drop the whole project folder, or add the im
 
 Shape keys with exactly the same name are moved with one slider, whose range covers the smallest minimum and the largest maximum among them. Turn off "Move keys with the same name together" to move them mesh by mesh. You can also type a value, and "↺" puts it back to the value saved in the file.
 
+"Keep the current values" adds a candidate. Tap a candidate to switch to it; the view stays where it is. Values you have not kept stay available as "Unsaved" until you open another file. Candidates are saved in your browser for each file name, so they are not shared between devices, and clearing the site's data deletes them.
+
 "Copy values" and "Save to file" write the values of all shape keys as JSON, including those you have not changed. "Load" reads them back, from pasted text or a file, and lists the names that the model does not have.
 
 ```json
@@ -65,7 +68,7 @@ Shape keys with exactly the same name are moved with one slider, whose range cov
 
 ## Development
 
-`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` is the interface for them.
+`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
 
 - `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. It needs Node.js and the `bpy` package.
 - `node tests/keys.js` checks how shape keys are grouped, and how their values are written and read.

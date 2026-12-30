@@ -6,6 +6,8 @@
  *   Keys.write(fileName, items)                // JSON の文字列
  *   Keys.apply(items, Keys.parse(text))        // 読み込んで反映する。戻り値は、反映できなかった名前
  *
+ *   Keys.restore(items, Keys.snapshot(items))  // 候補の比較用。メッシュごとの食い違いも残る
+ *
  * item は { name, min, max, shown, uses: [{ key, objects }] }。shown が false のものは、Blender で
  * 無効にしたキーなどで、動かしても形が変わらない。画面には出さないが、書き出しには含める。
  */
@@ -103,5 +105,28 @@
     return { applied: values.size - unknown.length, unknown, limited, kept };
   }
 
-  root.Keys = { ValuesError, byMesh, byName, locked, round, value, differs, changed, set, reset, write, parse, apply };
+  const own = (object, name) => (object && Object.hasOwn(object, name) ? object[name] : undefined);
+
+  /** 今の値の控え。values は名前 → 値、mixed は食い違う名前だけの、名前 → オブジェクト名 → 値。 */
+  function snapshot(items) {
+    const values = Object.create(null), mixed = Object.create(null);
+    for (const one of items) {
+      values[one.name] = value(one);
+      if (!differs(one)) continue;
+      mixed[one.name] = Object.create(null);
+      for (const { key, objects } of one.uses) mixed[one.name][objects[0].name] = round(key.value);
+    }
+    return { values, mixed };
+  }
+
+  /** 控えた値。控えに無い項目(後から増えたキーなど)は初期値にする。 */
+  function kept(one, { key, objects }, { values, mixed }) {
+    const number = own(own(mixed, one.name), objects[0].name) ?? own(values, one.name);
+    return Number.isFinite(number) ? clamp(one, number) : key.initial;
+  }
+
+  const restore = (items, saved) => { for (const one of items) for (const use of one.uses) use.key.value = kept(one, use, saved); };
+  const matches = (items, saved) => items.every((one) => one.uses.every((use) => round(use.key.value) === round(kept(one, use, saved))));
+
+  root.Keys = { ValuesError, byMesh, byName, locked, round, value, differs, changed, set, reset, write, parse, apply, snapshot, restore, matches };
 })(globalThis);

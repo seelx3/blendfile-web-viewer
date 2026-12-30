@@ -1,4 +1,4 @@
-/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js が受け持つ。 */
+/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js、候補の比較は candidates.js が受け持つ。 */
 (function () {
   'use strict';
 
@@ -29,6 +29,7 @@
         fileName = blends[0].name;
         view.show(scene);
         adjust.open(scene, fileName);
+        candidates.open(fileName);
       }
       for (const file of pictures) textures.set(file.name.toLowerCase(), file);
       await view.loadTextures(textures);
@@ -117,6 +118,7 @@
   }
 
   const adjust = new Adjust({ redraw, say });
+  const candidates = new Candidates({ adjust, say });
 
   // ---- 操作
 
@@ -151,7 +153,7 @@
   addEventListener('keydown', (event) => {
     if ($('dialog[open]') || !$('#busy').hidden) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); commands.open(); return; }
-    if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=search], input[type=number], select')) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=search], input[type=text], input[type=number], select')) return;
     if (event.key === '?') commands.help();
     const cmd = { f: 'fit', w: 'wireframe', c: 'backs', b: 'bones', g: 'grid', p: 'panel' }[event.key.toLowerCase()];
     if (cmd && scene) commands[cmd]();

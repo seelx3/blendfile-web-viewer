@@ -12,7 +12,7 @@
 const CACHE = 'blend-viewer'; // 控えの置き場は同じドメインのほかのサイトと共通なので、重ならない名前にする
 const FILES = [
   'index.html', 'style.css', 'favicon.svg', 'manifest.webmanifest',
-  'js/i18n.js', 'js/blend.js', 'js/mesh.js', 'js/scene.js', 'js/view.js', 'js/keys.js', 'js/adjust.js', 'js/app.js',
+  'js/i18n.js', 'js/blend.js', 'js/mesh.js', 'js/scene.js', 'js/view.js', 'js/keys.js', 'js/adjust.js', 'js/candidates.js', 'js/app.js',
   'vendor/fzstd.js', 'vendor/fzstd-LICENSE.txt', 'vendor/three.js', 'vendor/three-LICENSE.txt',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];

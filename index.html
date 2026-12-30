@@ -45,6 +45,11 @@
     <details id="notices" open><summary>Differences from Blender</summary><ul></ul></details>
     <details id="objects" open><summary>Objects</summary><ul></ul></details>
     <details id="keys" open><summary>Shape keys</summary>
+      <h3>Candidates</h3>
+      <div id="candidates" role="group" aria-label="Candidates"></div>
+      <div id="candidateTools" class="tools" hidden><button id="overwrite">Overwrite with the current values</button><button id="remove">Delete</button></div>
+      <form id="candidateForm" class="tools"><input id="candidateName" type="text" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="off"><button>Keep the current values</button></form>
+      <h3>Adjust</h3>
       <div class="tools"><button id="copyValues">Copy values</button><button id="saveValues">Save to file</button><button id="loadValues">Load</button></div>
       <label class="check"><input id="link" type="checkbox" checked><span>Move keys with the same name together</span></label>
       <div class="tools"><input id="search" type="search" placeholder="Search by name" aria-label="Search by name"><button id="resetKeys">Reset all</button></div>
@@ -97,6 +102,12 @@
   <form method="dialog"><button>Cancel</button><button type="button" id="writeAnyway" class="primary">Continue</button></form>
 </dialog>
 
+<dialog id="removal">
+  <h2>Delete candidate</h2>
+  <p id="removeText"></p>
+  <form method="dialog"><button>Cancel</button><button type="button" id="removeNow" class="primary">Delete</button></form>
+</dialog>
+
 <input type="file" id="valuesFile" accept=".json,application/json,text/plain" hidden>
 <input type="file" id="picker" accept=".blend" hidden>
 <input type="file" id="pictures" accept="image/*,.tga" multiple hidden>
@@ -109,6 +120,7 @@
 <script src="js/view.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/adjust.js"></script>
+<script src="js/candidates.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
