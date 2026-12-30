@@ -1,4 +1,4 @@
-/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。 */
+/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js が受け持つ。 */
 (function () {
   'use strict';
 
@@ -28,6 +28,7 @@
         scene = next;
         fileName = blends[0].name;
         view.show(scene);
+        adjust.open(scene, fileName);
       }
       for (const file of pictures) textures.set(file.name.toLowerCase(), file);
       await view.loadTextures(textures);
@@ -64,10 +65,11 @@
 
   // ---- 表示
 
+  /** 「文, 値...」で1文、「[文, 値...], ...」で1行ずつ並べて知らせる。null で消す。 */
   function say(...entry) {
     message = entry[0] ? entry : null;
     $('#message').hidden = !message;
-    if (message) $('#message p').textContent = t(...message);
+    if (message) $('#message p').textContent = Array.isArray(message[0]) ? message.map((line) => t(...line)).join('\n') : t(...message);
   }
 
   const element = (tag, text, ...children) => {
@@ -105,18 +107,7 @@
     const states = { ok: null, missing: 'Not in the file. Add "{0}".', failed: 'This image format cannot be shown.' };
     $('#images').hidden = !view.images.size;
     $('#images ul').replaceChildren(...[...view.images].map(([image, { state }]) => element('li', image.name, ...(states[state] ? [element('small', t(states[state], image.fileName))] : []))));
-    showKeys();
-  }
-
-  /** 同じメッシュを使うオブジェクトはシェイプキーも共有するので、キーの組ごとに1つにまとめる。 */
-  function keySets() {
-    const sets = new Map();
-    for (const object of scene.objects) {
-      if (!object.relativeKeys || object.keys.length < 2 || object.pinned >= 0) continue;
-      if (!sets.has(object.keys)) sets.set(object.keys, []);
-      sets.get(object.keys).push(object);
-    }
-    return sets;
+    adjust.show();
   }
 
   let queued = new Set();
@@ -125,26 +116,7 @@
     for (const o of objects) queued.add(o);
   }
 
-  function showKeys() {
-    const word = $('#search').value.trim().toLowerCase(), sets = keySets(), out = [];
-    $('#keys').hidden = !sets.size;
-    for (const [keys, objects] of sets) {
-      const rows = keys.slice(1).filter((k) => !k.muted && k.name.toLowerCase().includes(word)).map((key) => {
-        const slider = Object.assign(document.createElement('input'), { type: 'range', min: key.min, max: key.max, step: 0.01 });
-        slider.value = key.value;
-        const output = element('output', key.value.toFixed(2));
-        key.initial ??= key.value;
-        slider.addEventListener('input', () => {
-          key.value = Number(slider.value);
-          output.textContent = key.value.toFixed(2);
-          redraw(objects);
-        });
-        return element('label', '', element('span', key.name), output, slider);
-      });
-      if (rows.length) out.push(element('h3', objects.map((o) => o.name).join(', ')), ...rows);
-    }
-    $('#sliders').replaceChildren(...out);
-  }
+  const adjust = new Adjust({ redraw, say });
 
   // ---- 操作
 
@@ -173,18 +145,13 @@
     });
   }
   $('#mode').addEventListener('change', (event) => { view.mode = event.target.value; view.applyMaterials(); });
-  $('#search').addEventListener('input', showKeys);
-  $('#resetKeys').addEventListener('click', () => {
-    for (const [keys, objects] of keySets()) { for (const k of keys) k.value = k.initial ?? k.value; redraw(objects); }
-    showKeys();
-  });
   $('#dismiss').addEventListener('click', () => say(null));
   for (const node of document.querySelectorAll('[data-language]')) node.addEventListener('click', () => { I18n.set(node.dataset.language); refresh(); });
 
   addEventListener('keydown', (event) => {
-    if ($('#help').open || !$('#busy').hidden) return;
+    if ($('dialog[open]') || !$('#busy').hidden) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); commands.open(); return; }
-    if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=search], select')) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=search], input[type=number], select')) return;
     if (event.key === '?') commands.help();
     const cmd = { f: 'fit', w: 'wireframe', c: 'backs', b: 'bones', g: 'grid', p: 'panel' }[event.key.toLowerCase()];
     if (cmd && scene) commands[cmd]();
