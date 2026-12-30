@@ -28,6 +28,11 @@
             if (input.value !== '') this.change({ [field]: Math.min(input.max, Math.max(input.min, input.valueAsNumber)) });
             else this.show();
           });
+          // スライダーに触れたままパネルを送ったときは、触れる前の値に戻す(adjust.js と同じ)
+          if (input.type !== 'range') continue;
+          let before;
+          input.addEventListener('pointerdown', () => { before = view.sheets[this.side][field]; });
+          input.addEventListener('pointercancel', () => this.change({ [field]: before }));
         }
       }
       $('#flipSheet').addEventListener('change', (event) => this.change({ flip: event.target.checked }));

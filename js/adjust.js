@@ -92,6 +92,10 @@
         this.onChange?.();
       };
       slider.addEventListener('input', () => move(() => Keys.set(item, slider.valueAsNumber)));
+      // 指でパネルを送ろうとしてスライダーに触れたときは、触れる前の値に戻す(送り始めると pointercancel が来る)
+      let before = [];
+      slider.addEventListener('pointerdown', () => { before = item.uses.map(({ key }) => key.value); });
+      slider.addEventListener('pointercancel', () => move(() => item.uses.forEach(({ key }, i) => { key.value = before[i]; })));
       // 数字として読めない入力は、元の値に戻す
       number.addEventListener('change', () => (number.value === '' ? sync() : move(() => Keys.set(item, Keys.round(number.valueAsNumber)))));
       back.addEventListener('click', () => move(() => Keys.reset(item)));

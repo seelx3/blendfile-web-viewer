@@ -139,6 +139,24 @@ async function check(browser, name, options) {
       assert(await page.locator('#panel').evaluate((e) => e.scrollWidth <= e.clientWidth), `横にはみ出している: ${label}`);
       await shot(`tab-${label}`);
     }
+    // スライダーに触れて縦に送ったときは値を変えず、横に動かしたときだけ変える
+    const session = await context.newCDPSession(page);
+    const swipe = async (x, y, dx, dy) => {
+      const send = (type, points) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+      await send('touchStart', [{ x, y }]);
+      for (let i = 1; i <= 10; i++) { await send('touchMove', [{ x: x + dx * i / 10, y: y + dy * i / 10 }]); await page.waitForTimeout(16); }
+      await send('touchEnd', []);
+      await page.waitForTimeout(300);
+    };
+    await page.click('#resetKeys');
+    await page.locator('#panel').evaluate((e) => { e.scrollTop = 0; });
+    const track = await key('頬_幅').locator('input[type=range]').boundingBox(), middle = track.y + track.height / 2;
+    await swipe(100, middle, 2, -90);
+    assert(await page.locator('#panel').evaluate((e) => e.scrollTop) > 0, 'パネルが送られていない');
+    assert.equal(await number('頬_幅').inputValue(), '0.00', '送っただけで値が変わった');
+    await page.locator('#panel').evaluate((e) => { e.scrollTop = 0; });
+    await swipe(206, middle, 100, 3);
+    assert(Number(await number('頬_幅').inputValue()) > 0.3);
     const open = await height('#stage');
     await page.click('#tabs [data-tab=adjust]'); // 開いているタブを押すと閉じる
     assert(await page.locator('#panel').isHidden() && await height('#stage') > open);
