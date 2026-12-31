@@ -45,6 +45,8 @@ If the textures are separate files, drop the whole project folder, or add the im
 
 On a phone, the model is shown above and the sliders below it. The tabs switch between adjusting, candidates, the pose, reference images, and details; tap the open tab to close the panel and see the model larger. Sliders move only when you drag sideways, by as much as your finger moves, so scrolling over them does not change the values. The other buttons, including "Help", are in "Menu".
 
+While a file is open, going back once, for example by swiping from the edge of an Android screen by mistake, does not close the viewer. It shows a message instead, and going back again closes it. If you use the viewer after the message, the next time you go back shows it again.
+
 ### Adjusting shape keys
 
 Shape keys with exactly the same name are moved with one slider, whose range covers the smallest minimum and the largest maximum among them. Turn off "Move keys with the same name together" to move them mesh by mesh. You can also type a value, and "↺" puts it back to the value saved in the file.

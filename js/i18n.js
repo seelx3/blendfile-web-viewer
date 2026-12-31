@@ -124,6 +124,7 @@
     'The folder has {0} .blend files. The newest one, "{1}", was opened.': 'フォルダに.blendファイルが{0}個あります。いちばん新しい「{1}」を開きました。',
     'This file has no mesh to show.': '表示できるメッシュがありません。',
     'The viewer has been updated. The new version will be used the next time you open it.': 'ビューアが新しくなりました。次に開いたときから新しい版になります。',
+    'Go back once more to leave the viewer. To stay, just keep using it.': 'もう一度戻ると、ビューアを閉じます。続けるときは、そのまま操作してください。',
     'Could not read the file: {0}': 'ファイルを読めませんでした: {0}',
     'Saved by Blender {0}. {1} triangles shown.': 'Blender {0}で保存。表示中の三角形は{1}枚。',
     'Not in the file. Add "{0}".': 'ファイルに含まれていません。「{0}」を追加してください。',

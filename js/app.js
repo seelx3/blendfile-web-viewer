@@ -19,6 +19,7 @@
     if (!blends.length && !pictures.length) return say('No .blend file or image was found.');
     if (!blends.length && !scene) return say('Open a .blend file first, then add its textures.');
     say(null);
+    guard();
     $('#busy').hidden = false;
     await pause(); // 重い処理の前に「読み込み中」を描かせる
     try {
@@ -272,6 +273,33 @@
     document.body.classList.remove('dropping');
     if ($('#busy').hidden) take(await dropped(event.dataTransfer));
   });
+
+  // ---- 「戻る」で誤って閉じるのを防ぐ
+  //
+  // Androidでは、画面の端からのスワイプが「戻る」になる。ファイルを開いたら履歴を1つ足しておき、1回目の「戻る」はそれを消すだけにする。
+  // 足し直すのは、次に画面を操作したとき。Chromeの「戻る」ボタンは、操作を受けていないページが足した履歴を飛ばすので、
+  // 「戻る」の直後に足しても効かない。操作せずにもう一度戻れば、そのまま閉じる。
+
+  const GUARD = 'guard';
+  const guarded = () => history.state === GUARD; // 再読み込みしても履歴は残るので、変数では持たない
+  let leaving = null; // 出している案内
+
+  function guard() {
+    if (!guarded()) history.pushState(GUARD, '');
+    if (leaving && message === leaving) say(null);
+    leaving = null;
+  }
+
+  addEventListener('popstate', () => {
+    if (guarded()) return guard(); // 「進む」で戻ってきた。案内を消す
+    openMenu(false);
+    say('Go back once more to leave the viewer. To stay, just keep using it.');
+    leaving = message;
+  });
+  // 端からのスワイプは pointerdown の後に取り消されるので、離したときに見る。マウスの「戻る」ボタンは操作に数えない
+  for (const type of ['pointerup', 'click']) {
+    addEventListener(type, (event) => { if (scene && !guarded() && event.button <= 2 && navigator.userActivation?.isActive !== false) guard(); }, true);
+  }
 
   refresh();
 
