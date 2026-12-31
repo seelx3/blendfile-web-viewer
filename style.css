@@ -115,6 +115,7 @@ dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20
 @media (max-width: 1000px) {
   #bar { position: relative; z-index: 1; flex-wrap: nowrap; }
   #file { flex: 0 1 auto; max-width: none; }
+  #bar > button { flex: none; } /* 長いファイル名に押されて縮むと、文字が隣に接する */
   #bar [data-cmd=menu] { display: block; }
   #bar [data-cmd=menu][aria-expanded=true] { background: #565656; }
   #language { flex: none; margin-left: 4px; }
