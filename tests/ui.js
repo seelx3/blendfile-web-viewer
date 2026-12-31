@@ -519,6 +519,18 @@ async function check(browser, name, options) {
     assert.deepEqual(await page.locator('#bar > button:visible').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), [], `縮んだボタン: ${language}`);
   }
 
+  // 「戻る」1回では閉じずに知らせる。操作を続けると知らせは消え、次の「戻る」でも閉じない
+  const back = () => page.evaluate(() => new Promise((resolve) => { addEventListener('popstate', () => resolve(), { once: true }); history.back(); }));
+  const length = await page.evaluate(() => history.length);
+  for (let i = 0; i < 2; i++) {
+    await back();
+    assert.match(await message(), /Go back once more/);
+    if (!i) await shot('leaving');
+    await press([100, 300]);
+    assert(await page.locator('#message').isHidden(), '操作しても、知らせが残っている');
+    assert.equal(await page.evaluate(() => history.length), length, '履歴が増え続けている');
+  }
+
   for (const id of ['html', '#panel']) assert(await page.locator(id).evaluate((e) => e.scrollWidth <= e.clientWidth), `横にはみ出している: ${id}`);
   assert.deepEqual(errors, []);
   await context.close();
