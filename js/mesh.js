@@ -3,7 +3,7 @@
  *
  *   const data = Mesh.read(me)                      // 'ME' のデータブロックから
  *   const shape = new Mesh.Shape(data, modifiers)   // 面のつながりを決める(1回だけ)
- *   shape.evaluate(keyValues)                       // { positions, normals }。キーの値を変えるたびに呼ぶ
+ *   shape.evaluate(keyValues)                       // { positions, normals }。キーの値やボーンの行列を変えるたびに呼ぶ
  *
  * 保存形式は版で3通りある: MVert/MLoop/MPoly(〜3.5)、名前つきの CustomData(3.6〜4.5)、
  * AttributeStorage(5.0〜)。項目ごとに新しい形から順に探すので、混ざったファイルも読める。
@@ -261,7 +261,7 @@
     return { mesh: next, move };
   }
 
-  /** ボーンの行列で頂点を動かす。matrices は頂点グループの番号ごとの行列(ボーンでなければ null)。 */
+  /** ボーンの行列で頂点を動かす。matrices は頂点グループの番号ごとの行列(ボーンでなければ null)。中身は後から書き換わる。 */
   function deform(mesh, matrices) {
     const { start, groups, weights } = mesh.weights;
     return (p) => {
@@ -363,12 +363,30 @@
   const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return l ? [v[0] / l, v[1] / l, v[2] / l] : [0, 0, 0]; };
   const arc = (x) => Math.acos(Math.max(-1, Math.min(1, x)));
 
-  function cornerNormals(mesh, fans, p) {
+  /** 頂点の動いた面に 1 を立てる。1つも動いていなければ null。 */
+  function movedFaces({ cornerVert, faceStart, vertexCount }, before, after) {
+    const verts = new Uint8Array(vertexCount), faces = new Uint8Array(faceStart.length - 1);
+    let any = false;
+    for (let v = 0; v < vertexCount; v++) {
+      const i = v * 3;
+      if (before[i] !== after[i] || before[i + 1] !== after[i + 1] || before[i + 2] !== after[i + 2]) { verts[v] = 1; any = true; }
+    }
+    if (!any) return null;
+    for (let f = 0; f < faces.length; f++) for (let c = faceStart[f]; c < faceStart[f + 1]; c++) if (verts[cornerVert[c]]) { faces[f] = 1; break; }
+    return faces;
+  }
+
+  /** previous は前回の結果。渡すと、動いた面にかかる扇だけを計算し直す(扇の計算がいちばん重い)。 */
+  function cornerNormals(mesh, fans, p, previous) {
+    const moved = previous && movedFaces(mesh, previous.positions, p);
+    if (previous && !moved) return previous.normals;
     const flat = faceNormals(mesh, p), { cornerVert, customNormals: custom } = mesh;
-    const out = new Float32Array(cornerVert.length * 3);
+    const out = previous ? Float32Array.from(previous.normals) : new Float32Array(cornerVert.length * 3);
+    const still = (s, e) => { for (let k = s; k < e; k++) if (moved[fans.face[fans.list[k]]]) return false; return true; };
     const edge = (from, to) => unit([p[to * 3] - p[from * 3], p[to * 3 + 1] - p[from * 3 + 1], p[to * 3 + 2] - p[from * 3 + 2]]);
     for (let i = 0; i + 1 < fans.start.length; i++) {
       const s = fans.start[i], e = fans.start[i + 1], v = cornerVert[fans.list[s]];
+      if (previous && still(s, e)) continue;
       const last = fans.list[e - 1], needSpace = custom && (() => {
         for (let k = s; k < e; k++) if (custom[fans.list[k] * 2] || custom[fans.list[k] * 2 + 1]) return true;
         return false;
@@ -524,7 +542,8 @@
     evaluate(values, pinned) {
       let positions = this.applyKeys(values, pinned);
       for (const step of this.steps) positions = step(positions);
-      return { positions, normals: cornerNormals(this.mesh, this.fans, positions) };
+      this.last = { positions, normals: cornerNormals(this.mesh, this.fans, positions, this.last) };
+      return this.last;
     }
   }
 

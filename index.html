@@ -53,6 +53,7 @@
   <nav id="tabs" role="tablist" aria-label="Details" data-needs="scene">
     <button role="tab" data-tab="adjust">Adjust</button>
     <button role="tab" data-tab="compare">Candidates</button>
+    <button role="tab" data-tab="pose">Pose</button>
     <button role="tab" data-tab="reference">Reference images</button>
     <button role="tab" data-tab="about">Details</button>
   </nav>
@@ -76,6 +77,20 @@
         <p id="locked" hidden></p>
         <div id="sliders"></div>
       </div>
+    </details>
+    <details id="pose" data-page="pose" open><summary>Pose</summary>
+      <p id="poseHint">Choose a bone from the list, or show the bones and click one on the model.</p>
+      <div id="boneTools" hidden>
+        <h3 id="boneName"></h3>
+        <div class="key" data-turn="0"><span>Rotate around X</span><input type="number" min="-180" max="180" step="0.1" aria-label="Rotate around X"><small>°</small><input type="range" min="-180" max="180" step="0.1" aria-label="Rotate around X"></div>
+        <div class="key" data-turn="1"><span>Rotate around Y</span><input type="number" min="-180" max="180" step="0.1" aria-label="Rotate around Y"><small>°</small><input type="range" min="-180" max="180" step="0.1" aria-label="Rotate around Y"></div>
+        <div class="key" data-turn="2"><span>Rotate around Z</span><input type="number" min="-180" max="180" step="0.1" aria-label="Rotate around Z"><small>°</small><input type="range" min="-180" max="180" step="0.1" aria-label="Rotate around Z"></div>
+        <p id="turnHint">Drag a ring on the model, or use the sliders.</p>
+      </div>
+      <div class="tools"><button id="resetBone" hidden>Reset this bone</button><button id="resetPose">Reset the pose</button><button data-cmd="bones" aria-pressed="false">Show bones</button></div>
+      <p id="poseNote" hidden>Constraints such as IK are not recalculated, so some bones may move differently from Blender.</p>
+      <div class="tools"><input id="searchBones" type="search" placeholder="Search bones by name" aria-label="Search bones by name"></div>
+      <div id="bones"></div>
     </details>
     <details id="reference" data-page="reference" open><summary>Reference images</summary>
       <div class="tools" role="group" aria-label="Reference images"><button data-sheet="front" aria-pressed="true">For the front</button><button data-sheet="side" aria-pressed="false">For the side</button></div>
@@ -111,6 +126,7 @@
     <dt>Drag</dt><dd>Rotate the view</dd>
     <dt>Mouse wheel, or pinch</dt><dd>Zoom in / out</dd>
     <dt>Drag with the right button, or with two fingers</dt><dd>Pan the view</dd>
+    <dt>Click or tap a bone</dt><dd>Select it, while the bones are shown. Drag its rings to rotate it</dd>
     <dt>F</dt><dd>Fit everything in view, from the front</dd>
     <dt>W / B / G</dt><dd>Show or hide the wireframe / bones / grid</dd>
     <dt>C</dt><dd>Show or hide the back side of faces (some materials always hide it, as set in Blender)</dd>
@@ -159,6 +175,7 @@
 <script src="js/adjust.js"></script>
 <script src="js/candidates.js"></script>
 <script src="js/reference.js"></script>
+<script src="js/pose.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

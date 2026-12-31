@@ -143,7 +143,7 @@ async function check(browser, name, options) {
     const height = async (id) => (await page.locator(id).boundingBox()).height;
     assert(await height('#bar') < 50, '上の欄が1段に収まっていない');
     assert(await height('#stage') > options.viewport.height * 0.5, 'モデルが小さい');
-    for (const label of ['compare', 'reference', 'about', 'adjust']) {
+    for (const label of ['compare', 'pose', 'reference', 'about', 'adjust']) {
       await tab(label);
       assert(await page.locator('#panel').evaluate((e) => e.scrollWidth <= e.clientWidth), `横にはみ出している: ${label}`);
       await shot(`tab-${label}`);
@@ -269,6 +269,92 @@ async function check(browser, name, options) {
   for (const side of ['side', 'front']) { await page.click(`[data-sheet=${side}]`); await page.click('#removeSheet'); }
   assert(await page.locator('#sheetTools').isHidden());
   await page.click('[data-cmd=ortho]');
+  await fit();
+
+  // ポーズ。一覧から選ぶと、モデルの上で強調される。その場所を押しても同じボーンを選べる
+  const spot = async (kind) => page.evaluate(async ([data, kind]) => { // 3D表示の中で、色の合う画素の並び。画面での位置にする
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d'), out = [];
+    c.drawImage(image, 0, 0);
+    const pixels = c.getImageData(0, 0, image.width, image.height).data, { left, top } = document.querySelector('#stage').getBoundingClientRect();
+    const ok = { 橙: (r, g, b) => r > 170 && g > 80 && g < 170 && b < 90 && r - b > 110, 青: (r, g, b) => b > 200 && r < 40 && g < 40 }[kind];
+    for (let i = 0; i < pixels.length; i += 4) if (ok(pixels[i], pixels[i + 1], pixels[i + 2])) out.push([left + ((i / 4) % image.width), top + Math.floor(i / 4 / image.width)]);
+    return out;
+  }, [await frame(), kind]);
+  const marker = async () => { const all = await spot('橙'); assert(all.length > 20, '選んだボーンが強調されていない'); return all[all.length >> 1]; };
+  const bone = (label) => page.locator(`#bones button:text-is("${label}")`);
+  const angle = async (axis) => Number(await page.locator(`[data-turn="${axis}"] input[type=number]`).inputValue());
+  const turn = async (axis, value) => { const input = page.locator(`[data-turn="${axis}"] input[type=number]`); await input.fill(value); await input.press('Enter'); };
+  const press = async ([x, y]) => (name === 'phone' ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  const shown = () => page.getAttribute('#pose [data-cmd=bones]', 'aria-pressed');
+  await page.locator('#objects li', { hasText: '頭' }).locator('input').evaluate((e) => e.click()); // 強調の色と見分けやすくする
+  await tab('pose');
+  assert.equal(await shown(), String(name === 'phone')); // スマホでは、欄を開くとボーンが出る
+  assert.deepEqual(await page.locator('#bones button').allTextContents(), ['上腕', '前腕', '手']);
+  assert(await page.locator('#resetPose').isDisabled() && await page.locator('#boneTools').isHidden());
+  await bone('前腕').click();
+  assert.equal(await shown(), 'true');
+  const straight = await frame(), forearm = await marker();
+  await shot('pose-selected');
+  await bone('上腕').click();
+  await press(forearm);
+  assert.equal(await page.textContent('#boneName'), '前腕');
+  await same(straight, '選び直すと、表示が変わった');
+  await turn(2, '-60');
+  await page.waitForTimeout(100);
+  assert.notEqual(await frame(), straight, 'ボーンが回っていない');
+  assert.equal(await bone('前腕').getAttribute('class'), 'turned');
+  await shot('pose-turned');
+  await turn(2, '500');
+  assert.equal(await angle(2), 180);
+  await page.click('#resetBone');
+  await same(straight, '戻した形が、元と違う');
+
+  // 輪をドラッグすると、視点はそのままでボーンだけが回る
+  await fit();
+  const ring = await spot('青'), solid = await spot('橙'), rest = await frame();
+  assert(ring.length > 20, '輪が出ていない');
+  const [grab, drop] = [ring[ring.length >> 1], ring[0]];
+  const touch = await context.newCDPSession(page);
+  const send = (type, ...points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  if (name === 'phone') { await send('touchStart', grab); await send('touchMove', drop); await send('touchEnd'); }
+  else { await page.mouse.move(...grab); await page.mouse.down(); await page.mouse.move(...drop, { steps: 5 }); await page.mouse.up(); await page.mouse.move(5, 300); }
+  await page.waitForTimeout(100);
+  assert(Math.abs(await angle(2)) > 5 && !await angle(0) && !await angle(1), 'Z軸の輪で回っていない');
+  await shot('pose-ring');
+  await page.click('#resetPose');
+  await same(rest, '輪で回したときに視点が動いたか、戻っていない');
+
+  // 輪の上から2本指で広げたときは、回さずに拡大する
+  if (name === 'phone') {
+    await send('touchStart', grab);
+    await send('touchMove', drop);
+    assert.notEqual(await angle(2), 0);
+    const [x, y] = drop;
+    await send('touchStart', drop, [x + 40, y]);
+    assert.equal(await angle(2), 0);
+    await send('touchMove', [x - 1, y], [x + 41, y]); // 広げたのは2画素なので、見た目は5%ほどしか変わらない
+    const extent = (all) => { const xs = all.map((p) => p[0]), low = Math.min(...xs), high = Math.max(...xs); return [high - low, (low + high) / 2, all[all.length >> 1][1]]; };
+    const was = extent(solid), now = extent(await spot('橙'));
+    assert(now.every((v, i) => Math.abs(v - was[i]) <= 6), `2本目の指で視点が飛んだ(幅、位置): ${was} → ${now}`);
+    for (const d of [20, 40, 60]) await send('touchMove', [x - d, y], [x + 40 + d, y]);
+    await send('touchEnd');
+    assert.equal(await angle(2), 0, '2本指の操作でボーンが回った');
+    assert.notEqual(await frame(), rest, '2本指で拡大できない');
+    await tab('adjust');
+    assert.equal(await shown(), 'false');
+    await tab('pose');
+    await bone('手').click();
+    await page.click('#pose [data-cmd=bones]'); // 自分で隠したら、パネルを閉じて開き直しても隠れたまま
+    for (let i = 0; i < 2; i++) { await page.click('#tabs [data-tab=pose]'); assert.equal(await shown(), 'false'); }
+  } else await page.click('#pose [data-cmd=bones]');
+  await page.fill('#searchBones', '腕');
+  assert.equal(await page.locator('#bones button').count(), 2);
+  await page.fill('#searchBones', '');
+  await tab('adjust');
+  await page.locator('#objects li', { hasText: '頭' }).locator('input').evaluate((e) => e.click());
   await fit();
 
   // 候補。動かした値は選んでいる候補に入り、切り替えても視点は変わらない

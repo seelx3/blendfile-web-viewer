@@ -3,7 +3,8 @@
  *
  *   const scene = Scene.read(file)
  *   scene.objects   // { name, visible, matrix, shape, materials } の並び(メッシュだけ)
- *   scene.bones     // { visible, matrix, lines } の並び(アーマチュアごと)
+ *   scene.bones     // { name, visible, matrix, lines, bones } の並び(アーマチュアごと)
+ *   scene.pose()    // bones の turn を変えた後に呼ぶ。matrix と lines を直し、形の変わりうる objects を返す
  *   scene.notices   // 再現できなかった内容。[英語の文, 値...] で、文は i18n.js の鍵になる
  *
  * 行列は長さ16の配列で、Blender と three.js に共通の列優先。座標は Blender のまま(Zが上)。
@@ -269,8 +270,7 @@
     const notices = [], note = (...entry) => { if (!notices.some((n) => n.join('\0') === entry.join('\0'))) notices.push(entry); };
     if (file.version < 280) note('This file was saved by Blender {0}. Files older than 2.80 may not be shown correctly.', (file.version / 100).toFixed(2));
 
-    const cached = (make) => {
-      const map = new Map();
+    const cached = (make, map = new Map()) => {
       return (view) => {
         if (!view) return null;
         if (!map.has(view.offset)) map.set(view.offset, make(view));
@@ -303,19 +303,48 @@
       if (!data || data.struct.name !== 'bArmature') return null;
       const poses = new Map((ob.ref('pose')?.list('chanbase') || []).map((c) => [c.get('name'), c]));
       const resting = Boolean(data.get('flag') & 1), bones = new Map();
-      const visit = (bone) => {
-        const rest = bone.get('arm_mat'), posed = poses.get(bone.get('name'))?.get('pose_mat');
+      const visit = (bone, parent) => {
+        const name = bone.get('name'), rest = bone.get('arm_mat'), channel = poses.get(name), posed = channel?.get('pose_mat');
         // 一度も評価されていないポーズは、行列が0のまま保存される
         const matrix = !resting && posed && posed[15] ? posed : rest;
-        bones.set(bone.get('name'), { matrix, rest, length: bone.get('length') || Math.hypot(...bone.get('arm_tail').map((v, i) => v - bone.get('arm_head')[i])), deforms: !(bone.get('flag') & 4096) });
-        bone.list('childbase').forEach(visit);
+        const entry = {
+          name, parent, depth: parent ? parent.depth + 1 : 0, rest,
+          saved: matrix, base: matrix, matrix, // 保存時のポーズ、turn をかける前、かけた後
+          turn: [0, 0, 0], // 保存時のポーズから足す回転。ボーンの軸まわりの角度(度)で、Blender の「XYZ オイラー角」と同じ順
+          hinged: Boolean(bone.get('flag') & 512), // 「回転を継承」がオフ
+          constrained: Boolean(channel?.list('constraints').length),
+          length: bone.get('length') || Math.hypot(...bone.get('arm_tail').map((v, i) => v - bone.get('arm_head')[i])),
+          deforms: !(bone.get('flag') & 4096),
+        };
+        bones.set(name, entry);
+        bone.list('childbase').forEach((child) => visit(child, entry));
       };
-      data.list('bonebase').forEach(visit);
+      data.list('bonebase').forEach((bone) => visit(bone, null));
       return bones;
     });
 
+    /**
+     * turn に合わせてボーンの行列を直す。bones は親が先の並び。delta は、保存時のポーズからの動き。
+     * コンストレイントは計算し直さないので、IKなどで動くボーンも、親についていくだけになる。
+     */
+    function turnBones(bones) {
+      for (const bone of bones) {
+        const { saved, turn, parent } = bone, [x, y, z] = saved.slice(12, 15);
+        let delta = parent?.delta || null;
+        if (delta && bone.hinged) delta = translation(...multiply(delta, translation(x, y, z)).slice(12, 15).map((v, i) => v - [x, y, z][i]));
+        bone.base = delta ? multiply(delta, saved) : saved;
+        if (turn.some(Boolean)) {
+          const own = multiply(multiply(saved, euler(turn.map((v) => (v * Math.PI) / 180), 1)), invert(saved));
+          delta = delta ? multiply(delta, own) : own;
+        }
+        bone.delta = delta;
+        bone.matrix = delta ? multiply(delta, saved) : saved;
+      }
+    }
+    const boneLines = (bones) => bones.flatMap((bone) => [...bone.matrix.slice(12, 15), ...multiply(bone.matrix, translation(0, bone.length, 0)).slice(12, 15)]);
+
     // ---- オブジェクトの位置
-    const visiting = new Set();
+    const visiting = new Set(), places = new Map();
     const world = cached((ob) => {
       const saved = ob.get('object_to_world') || ob.get('obmat');
       if (visiting.has(ob.offset)) return IDENTITY;
@@ -336,7 +365,7 @@
       }
       visiting.delete(ob.offset);
       return matrix;
-    });
+    }, places);
 
     // ---- モディファイア
     function smoothAngle(modifier) {
@@ -351,24 +380,30 @@
       return Math.PI / 6;
     }
 
-    function modifiersOf(ob, groupNames) {
-      const list = [], skeleton = (armatureOb) => {
+    function modifiersOf(ob, groupNames, weighted) {
+      const list = [], skeleton = (armatureOb, flag) => {
         const bones = armatureOb && armature(armatureOb);
         if (!bones) return;
-        const into = multiply(invert(world(armatureOb)), world(ob)), back = invert(into);
-        const matrices = groupNames.map((name) => {
-          const bone = bones.get(name);
-          return bone?.deforms ? multiply(back, multiply(multiply(bone.matrix, invert(bone.rest)), into)) : null;
-        });
-        list.push({ type: 'armature', matrices });
+        if (flag & 4) note('"{0}": the Preserve Volume option of the Armature modifier is not applied.', ob.name);
+        if (flag & 2 && !weighted) note('"{0}" is moved by bone envelopes, which are not applied.', ob.name);
+        if (!(flag & 1)) return;
+        const matrices = [], refresh = () => {
+          const into = multiply(invert(world(armatureOb)), world(ob)), back = invert(into);
+          groupNames.forEach((name, i) => {
+            const bone = bones.get(name);
+            matrices[i] = bone?.deforms ? multiply(back, multiply(multiply(bone.matrix, invert(bone.rest)), into)) : null;
+          });
+        };
+        refresh();
+        list.push({ type: 'armature', matrices, refresh });
       };
       const modifiers = ob.list('modifiers');
       let angle;
-      if ((ob.get('partype') & 15) === 4 && !modifiers.some((m) => m.get('modifier').get('type') === 8)) skeleton(ob.ref('parent'));
+      if ((ob.get('partype') & 15) === 4 && !modifiers.some((m) => m.get('modifier').get('type') === 8)) skeleton(ob.ref('parent'), ob.ref('parent')?.ref('data')?.get('deformflag'));
       for (const m of modifiers) {
         const head = m.get('modifier'), type = head.get('type');
         if (!(head.get('mode') & 1)) continue;
-        if (type === 8) { if (m.get('deformflag') & 1) skeleton(m.ref('object')); }
+        if (type === 8) skeleton(m.ref('object'), m.get('deformflag'));
         else if (type === 5) {
           const flag = m.get('flag'), other = m.ref('mirror_ob');
           if (flag & 0x700) note('"{0}": the Bisect option of the Mirror modifier is not applied.', ob.name);
@@ -388,17 +423,14 @@
     }
 
     // ---- 組み立て
-    const objects = [], bones = [];
+    const objects = [], bones = [], refreshers = []; // refreshers は、ボーンを動かした後に位置と行列を直す手順
     for (const ob of views) {
       const type = ob.get('type'), visible = visibility.get(ob.offset) ?? true;
       const data = ob.ref('data');
       if (type === TYPES.ARMATURE) {
-        const found = armature(ob), lines = [];
-        for (const bone of found ? found.values() : []) {
-          const tail = multiply(bone.matrix, translation(0, bone.length, 0));
-          lines.push(...bone.matrix.slice(12, 15), ...tail.slice(12, 15));
-        }
-        bones.push({ name: ob.name, visible, matrix: world(ob), lines });
+        const found = [...(armature(ob)?.values() || [])], entry = { name: ob.name, visible, matrix: world(ob), lines: boneLines(found), bones: found };
+        bones.push(entry);
+        refreshers.push(() => { entry.matrix = world(ob); entry.lines = boneLines(found); });
         continue;
       }
       if ([TYPES.CURVE, TYPES.SURFACE, TYPES.TEXT, TYPES.META, TYPES.CURVES].includes(type) && visible) note('"{0}" is not a mesh, so it is not shown.', ob.name);
@@ -406,7 +438,7 @@
       if (type !== TYPES.MESH) continue;
       if (!data || data.struct.name !== 'Mesh') { note('"{0}" is linked from another .blend file, so it is not shown.', ob.name); continue; }
       const source = mesh(data), groupNames = source.groupNames?.length ? source.groupNames : ob.list('defbase').map((g) => g.get('name'));
-      const { list, angle } = modifiersOf(ob, groupNames);
+      const { list, angle } = modifiersOf(ob, groupNames, Boolean(source.weights));
       const shape = new root.Mesh.Shape(source, list, groupNames, angle ?? source.autoSmoothAngle);
       const slots = (owner) => {
         const block = owner.target('mat'), count = owner.get('totcol');
@@ -418,13 +450,28 @@
       };
       const own = slots(ob), shared = slots(data), bitBlock = ob.target('matbits'), bits = bitBlock ? file.blockBytes(bitBlock) : [];
       const materials = Array.from({ length: Math.max(own.length, shared.length) }, (_, i) => material(bits[i] ? own[i] : shared[i]));
-      objects.push({
+      const object = {
         name: ob.name, visible, matrix: world(ob), shape, materials,
         keys: source.keys?.keys || null, relativeKeys: source.keys?.relative ?? false,
         pinned: ob.get('shapeflag') & 1 ? ob.get('shapenr') - 1 : -1,
+      };
+      objects.push(object);
+      const skins = list.filter((m) => m.type === 'armature');
+      refreshers.push((changed) => {
+        object.matrix = world(ob);
+        for (const skin of skins) skin.refresh();
+        if (skins.length) changed.push(object);
       });
     }
-    return { version: file.version, objects, bones, notices };
+
+    function pose() {
+      const changed = [];
+      for (const entry of bones) turnBones(entry.bones);
+      places.clear(); // ボーンを親にするオブジェクトも動く
+      for (const refresh of refreshers) refresh(changed);
+      return changed;
+    }
+    return { version: file.version, objects, bones, notices, pose };
   }
 
   root.Scene = { read };

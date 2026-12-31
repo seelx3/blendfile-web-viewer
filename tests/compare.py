@@ -2,24 +2,42 @@
 
 pip install bpy (または Blender に付属の Python)と Node.js が必要。
 
-python tests/compare.py <.blend またはフォルダ>...
+python tests/compare.py [--pose] <.blend またはフォルダ>...
 
 表示中のメッシュごとに、頂点の位置(ワールド座標)と角の法線を比べる。ビューアが再現できないと
-知らせたオブジェクト(未対応のモディファイアなど)は「対象外」にする。
+知らせたオブジェクト(未対応のモディファイアなど)は「対象外」にする。--pose を付けると、どちらでもボーンを
+同じだけ回してから比べる(コンストレイントのあるアーマチュアは、ビューアでは計算し直さないので回さない。
+レスト位置で保存したものも、Blender では動かないので回さない)。
 """
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
 
 import bpy
 import numpy as np
+from mathutils import Euler
 
 HERE = Path(__file__).resolve().parent
 
 
-def blender_meshes(path):
-    bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=True)
+def turn_bones():
+    """ボーンを、保存されたポーズから回す。戻り値は dump.js に渡す回転の一覧。"""
+    turns = {}
+    for ob in bpy.context.view_layer.objects:
+        if ob.type != 'ARMATURE' or ob.data.pose_position == 'REST' or any(b.constraints for b in ob.pose.bones):
+            continue
+        for i, bone in enumerate(ob.pose.bones):
+            angles = [(25, -15, 40), (0, 0, 0), (0, 0, -70)][i % 3]
+            if any(angles):
+                bone.matrix_basis = bone.matrix_basis @ Euler([math.radians(a) for a in angles]).to_matrix().to_4x4()
+                turns.setdefault(ob.name, {})[bone.name] = angles
+    bpy.context.view_layer.update()
+    return turns
+
+
+def blender_meshes():
     graph = bpy.context.evaluated_depsgraph_get()
     out = {}
     for ob in bpy.context.view_layer.objects:
@@ -41,10 +59,12 @@ def blender_meshes(path):
     return out
 
 
-def compare(path):
-    ours = json.loads(subprocess.run(['node', HERE / 'dump.js', path], check=True, capture_output=True, text=True).stdout)
+def compare(path, pose):
+    bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=True)
+    turns = turn_bones() if pose else {}
+    ours = json.loads(subprocess.run(['node', HERE / 'dump.js', path, *([json.dumps(turns)] if turns else [])], check=True, capture_output=True, text=True).stdout)
     bad = 0
-    for name, expected in blender_meshes(path).items():
+    for name, expected in blender_meshes().items():
         got = ours['objects'].get(name)
         label = f'{path.name}: {name}'
         if got is None:
@@ -77,7 +97,7 @@ def compare(path):
     return bad
 
 
-files = [f for arg in sys.argv[1:] for f in (sorted(Path(arg).rglob('*.blend')) if Path(arg).is_dir() else [Path(arg)])]
-failed = sum(compare(f) for f in files)
+files = [f for arg in sys.argv[1:] if arg != '--pose' for f in (sorted(Path(arg).rglob('*.blend')) if Path(arg).is_dir() else [Path(arg)])]
+failed = sum(compare(f, '--pose' in sys.argv) for f in files)
 print(f'{len(files)}ファイル、NG {failed}件')
 sys.exit(bool(failed))

@@ -59,7 +59,14 @@ body.dropping #canvas { opacity: .6; }
 #candidateName { flex: 1 1 6em; }
 #locked, #sheetHidden, #panel #autosave { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
 #panel #search { flex: 1 1 6em; }
-#keys h3 { margin: 8px 0 2px; color: var(--dim); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+#keys h3, #bones h3 { margin: 8px 0 2px; color: var(--dim); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+#boneName { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+#poseHint, #turnHint, #poseNote { color: var(--dim); font-size: 13px; }
+#searchBones { flex: 1; }
+#bones { max-height: 320px; overflow-y: auto; }
+#bones button { display: block; width: 100%; padding-block: 3px; text-align: left; white-space: normal; overflow-wrap: anywhere; border: 1px solid transparent; }
+#bones button[aria-pressed=true] { border-color: var(--accent); }
+#bones button.turned::after { content: " ●"; color: var(--accent); }
 .key { display: grid; grid-template-columns: 1fr 5em 28px; align-items: center; column-gap: 4px; padding: 3px 0; }
 .key span { overflow-wrap: anywhere; }
 .key input[type=number] { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
@@ -127,10 +134,11 @@ dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20
   #panel { width: auto; height: 36%; flex: none; padding: 4px 14px 16px; border-left: 0; }
   #panel > * { display: none; }
   #panel[data-page=adjust] > [data-page=adjust], #panel[data-page=compare] > [data-page=compare],
-  #panel[data-page=reference] > [data-page=reference], #panel[data-page=about] > [data-page=about] { display: block; }
+  #panel[data-page=pose] > [data-page=pose], #panel[data-page=reference] > [data-page=reference], #panel[data-page=about] > [data-page=about] { display: block; }
   #panel details { padding: 4px 0; border-top: 0; }
   #panel[data-page=about] details { border-top: 1px solid var(--line); }
   #panel:not([data-page=about]) summary { display: none; }
+  #bones { max-height: none; }
   /* スライダーを先に見せる */
   #keyBody { display: flex; flex-direction: column; }
   #keyTools { order: 1; margin-top: 8px; border-top: 1px solid var(--line); }
@@ -141,7 +149,7 @@ dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20
 
 /* 指で操作する画面。文字が16pxより小さい入力欄は、iPhoneで勝手に拡大される */
 @media (pointer: coarse) {
-  #panel .tools button, #candidates button { min-height: 40px; }
+  #panel .tools button, #candidates button, #bones button { min-height: 40px; }
   #panel input:not([type=checkbox], [type=range]), textarea { font-size: 16px !important; }
   #panel input:not([type=checkbox], [type=range]) { height: 36px; }
   #panel input[type=checkbox] { width: 20px; height: 20px; }
