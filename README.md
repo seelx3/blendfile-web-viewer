@@ -13,6 +13,7 @@ Preview Blender `.blend` files in your browser, without installing Blender. It i
 - Open `.blend` files, including compressed ones
 - Show meshes with their materials and textures (packed in the file, or added as separate images)
 - Show the saved pose, and move shape keys with sliders
+- Choose a bone and rotate it, to check how the weights deform the model
 - Move shape keys with the same name in several meshes together, such as the face, eyes, and eyelashes
 - Keep several sets of values as named candidates, and switch between them to compare
 - View from the front, side, or diagonal, with an orthographic view
@@ -41,7 +42,7 @@ To run it locally, download this repository and open `index.html` in your browse
 
 If the textures are separate files, drop the whole project folder, or add the images later with "Add textures". They are matched by file name. For the controls, click "Help" at the top right.
 
-On a phone, the model is shown above and the sliders below it. The tabs switch between adjusting, candidates, reference images, and details; tap the open tab to close the panel and see the model larger. Sliders move only when you drag sideways, by as much as your finger moves, so scrolling over them does not change the values. The other buttons, including "Help", are in "Menu".
+On a phone, the model is shown above and the sliders below it. The tabs switch between adjusting, candidates, the pose, reference images, and details; tap the open tab to close the panel and see the model larger. Sliders move only when you drag sideways, by as much as your finger moves, so scrolling over them does not change the values. The other buttons, including "Help", are in "Menu".
 
 ### Adjusting shape keys
 
@@ -62,6 +63,12 @@ When you open a file with the same name again, you continue from the last values
 }
 ```
 
+### Moving bones
+
+Turn on "Bones" and click a bone on the model, or choose one from the list under "Pose". Drag one of the rings to rotate it, or use the sliders. The angles are added to the saved pose, around the bone's own axes. Child bones and objects attached to the bone move with it. Turn off "Bones" to see the shape without the lines and rings.
+
+"Reset this bone" and "Reset the pose" go back to the saved pose. The pose is not saved, and it is not part of the candidates or the shape key values.
+
 ### Reference images
 
 Under "Reference images", choose an image for the front or for the side. The view switches to the orthographic view from that direction, and the image is laid over the model. You can adjust its opacity, size, and position, and flip it if it faces the other way. "Fit to the current view" places it again in the middle of what you see, so zoom in on the face first if the drawing shows only the face.
@@ -71,18 +78,19 @@ The image follows the model when you pan or zoom. It is hidden while you look fr
 ## Notes
 
 - This is an early version. It has been checked with files saved by Blender 2.80 to 5.3.
-- The Mirror, Armature, and Smooth by Angle modifiers are applied. Others, such as Subdivision Surface and Solidify, are not, and "Preserve Volume" is ignored.
+- The Mirror, Armature, and Smooth by Angle modifiers are applied. Others, such as Subdivision Surface and Solidify, are not, and "Preserve Volume" and bone envelopes are ignored.
 - Materials are approximated from the shader nodes, so toon shaders and complex node setups look different from Blender.
 - Images in PSD, EXR, DDS, and TIFF format cannot be shown.
 - Constraints on objects, curves, text, hair, collection instances, and data linked from other `.blend` files are not supported.
 - When shape keys with the same name have different ranges, the same value is applied to all of them, even outside the range of some. Blender limits each key to its own range, so match the ranges there before you apply the values.
 - The animation is not played. The pose at the time of saving is shown.
+- Constraints and drivers are not recalculated when you rotate a bone. Bones moved by IK, for example, only follow their parents.
 
 ## Development
 
-`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/reference.js` is the interface for reference images. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
+`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/reference.js` is the interface for reference images, and `js/pose.js` for moving bones. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
 
-- `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. It needs Node.js and the `bpy` package.
+- `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. Add `--pose` to compare them after rotating the bones. It needs Node.js and the `bpy` package.
 - `node tests/keys.js` checks how shape keys are grouped, and how their values are written and read.
 - `python tests/sample.py sample.blend` makes a simple model for testing (needs `bpy`), and `node tests/ui.js sample.blend` operates the page with it at PC and phone sizes (needs Playwright).
 - `node tests/i18n.js` checks for missing or unused translations.

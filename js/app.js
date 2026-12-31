@@ -1,4 +1,4 @@
-/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js、候補の比較は candidates.js、下絵は reference.js が受け持つ。 */
+/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js、候補の比較は candidates.js、ポーズは pose.js、下絵は reference.js が受け持つ。 */
 (function () {
   'use strict';
 
@@ -30,6 +30,7 @@
         view.show(scene);
         adjust.open(scene, fileName);
         candidates.open(fileName);
+        pose.open(scene);
       }
       for (const file of pictures) textures.set(file.name.toLowerCase(), file);
       await view.loadTextures(textures);
@@ -124,16 +125,27 @@
     $('#images').hidden = !view.images.size;
     $('#images ul').replaceChildren(...[...view.images].map(([image, { state }]) => element('li', image.name, ...(states[state] ? [element('small', t(states[state], image.fileName))] : []))));
     adjust.show();
+    pose.show();
     showViews();
     showTabs();
   }
 
-  let queued = new Set();
+  let queued = new Set(), posed = false, waiting = 0;
   function redraw(objects) {
-    if (!queued.size) requestAnimationFrame(redrawNow);
+    waiting ||= requestAnimationFrame(redrawNow);
     for (const o of objects) queued.add(o);
   }
-  function redrawNow() { const list = queued; queued = new Set(); for (const o of list) view.update(o); }
+  /** ボーンを回した後に呼ぶ。 */
+  function repose() { posed = true; redraw([]); }
+  function redrawNow() {
+    cancelAnimationFrame(waiting);
+    const list = queued;
+    queued = new Set();
+    waiting = 0;
+    if (posed) { for (const o of scene.pose()) list.add(o); view.pose(); }
+    posed = false;
+    for (const o of list) view.update(o);
+  }
 
   // ---- 縦長の画面の配置。詳細パネルの欄を、タブで1つずつ見せる(style.css の 700px)
 
@@ -141,11 +153,12 @@
   let page = 'adjust';
 
   function showTabs() {
-    const empty = $('#keys').hidden; // シェイプキーの無いモデル
-    if (empty && (page === 'adjust' || page === 'compare')) page = 'about';
+    // シェイプキーやボーンの無いモデル
+    const empty = [...($('#keys').hidden ? ['adjust', 'compare'] : []), ...($('#pose').hidden ? ['pose'] : [])];
+    if (empty.includes(page)) page = 'about';
     $('#panel').dataset.page = page;
     for (const tab of document.querySelectorAll('#tabs button')) {
-      tab.disabled = empty && ['adjust', 'compare'].includes(tab.dataset.tab);
+      tab.disabled = empty.includes(tab.dataset.tab);
       tab.setAttribute('aria-selected', String(tab.dataset.tab === page && pressed('panel')));
     }
   }
@@ -156,6 +169,24 @@
     page = name;
     refresh();
     $('#panel').scrollTop = 0;
+    // ポーズの欄にいる間だけボーンを見せる。自分で切り替えたときは、そのままにする
+    if (name === 'pose' && !view.showBones) { showBones(true); lent = true; }
+    else if (name !== 'pose' && lent) showBones(false);
+  }
+
+  let lent = false; // タブに合わせて、ボーンを表示しているか
+  function showBones(on) {
+    view.showBones = on;
+    lent = false;
+    for (const node of document.querySelectorAll('[data-cmd=bones]')) node.setAttribute('aria-pressed', String(on));
+    view.toggle();
+  }
+
+  /** モデルの上でボーンを選んだとき、パネルが開いていれば、その欄を見せる。 */
+  function revealPose() {
+    if (!pressed('panel')) return;
+    if (narrow.matches) { if (page !== 'pose') openTab('pose'); $('#panel').scrollTop = 0; }
+    else { $('#pose').open = true; $('#pose').scrollIntoView({ block: 'start' }); }
   }
 
   /** 縦長の画面では見出しを出さないので、折りたたんだ欄も開いておく。 */
@@ -168,6 +199,7 @@
 
   const adjust = new Adjust({ redraw, say, tell });
   const candidates = new Candidates({ adjust, say, tell });
+  const pose = new Pose({ view, repose, showBones: () => { if (!view.showBones) showBones(true); }, reveal: revealPose });
 
   const reference = new Reference({ view, say });
   function showViews() {
@@ -187,7 +219,10 @@
     addTextures: () => $('#pictures').click(),
     wireframe: () => { view.wireframe = flip('wireframe'); view.applyMaterials(); },
     backs: () => { view.hideBacks = flip('backs'); view.applyMaterials(); },
-    bones: () => { view.showBones = flip('bones'); view.toggle(); },
+    bones: () => {
+      showBones(!view.showBones);
+      if (view.showBones && !view.selected && !narrow.matches) revealPose(); // 選び方を見せる
+    },
     grid: () => { view.showGrid = flip('grid'); view.toggle(); },
     fit: () => view.fit(),
     front: () => view.look('front'),

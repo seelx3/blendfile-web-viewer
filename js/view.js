@@ -7,6 +7,10 @@
  *   view.update(object)              // シェイプキーの値を変えた後に呼ぶ
  *   view.look('front')               // 'front' | 'side' | 'diagonal'。大きさと中心は変えない
  *   view.setOrthographic(true)       // 平行投影への切り替え
+ *   view.pose()                      // scene.pose() の後に呼ぶ。ボーンの線と、オブジェクトの位置を直す
+ *   view.selectBone({ entry, bone }) // 強調して、回すための輪を付ける。entry は scene.bones の1つ。null で外す
+ *   view.onPick = ({ entry, bone }) => {}  // ボーンの表示中に、画面の上で選ばれた
+ *   view.onTurn = (turn) => {}       // 輪で回された。turn は bone.turn と同じ、3つの角度
  *   view.setSheet('front', canvas)   // 下絵。view.sheets.front の size などを変えたら view.draw()
  */
 (function (root) {
@@ -16,6 +20,27 @@
 
   // 中心から見たカメラの向き。Blender のテンキー1(正面)、3(横)と同じ
   const DIRECTIONS = { front: [0, 0, 1], side: [1, 0, 0], diagonal: [Math.SQRT1_2, 0, Math.SQRT1_2] };
+
+  const TAP = { mouse: 4, other: 10 }; // これより動いたら、選ぶ操作ではなく視点の操作とみなす(画素)
+  const RING = 75; // ボーンを回す輪の半径(画素)
+  const REACH = { mouse: 12, other: 24 }; // ボーンを選べる距離(画素)
+
+  /** ボーンの向きを示す形。Blender の「八面体」と同じで、長さは1。 */
+  function octahedron() {
+    const w = 0.1, ring = [[w, w, w], [w, w, -w], [-w, w, -w], [-w, w, w]], out = [];
+    ring.forEach((a, i) => { const b = ring[(i + 1) % 4]; out.push(...a, 0, 0, 0, ...b, ...b, 0, 1, 0, ...a); });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(out), 3));
+    return geometry;
+  }
+
+  /** 同じ向きを表すオイラー角は2通りある。前の角度に近いほうを選び、輪で回している途中の数字が飛ばないようにする。 */
+  function nearestTurn([x, y, z], before) {
+    const wrap = (v) => ((((v + 180) % 360) + 360) % 360) - 180;
+    const far = (turn) => turn.reduce((sum, v, i) => sum + Math.abs(wrap(v - before[i])), 0);
+    const other = [x + 180, 180 - y, z + 180].map(wrap);
+    return far(other) < far([x, y, z]) - 1e-6 ? other : [x, y, z];
+  }
 
   class View {
     constructor(canvas) {
@@ -29,6 +54,7 @@
       this.controls = new THREE.OrbitControls(this.camera, canvas);
       this.controls.screenSpacePanning = true;
       this.controls.addEventListener('change', () => { this.draw(); this.onLook?.(); });
+      this.setUpBones();
 
       // 光はカメラについて動かし、どこから見ても暗くならないようにする
       this.stage.add(new THREE.HemisphereLight(0xffffff, 0x9a9696, 1.9), this.perspective, this.orthographic);
@@ -49,7 +75,7 @@
       this.hideBacks = true; // true なら、すべてのマテリアルで面の裏側を描かない
       this.mode = 'lit';
       this.items = [];
-      this.boneLines = [];
+      this.boneLines = []; // { entry, segments }
       this.sheets = { front: null, side: null }; // 下絵。{ mesh, center, height, opacity, size, x, y, flip }
       this.images = new Map(); // scene.js の画像 → { state: 'ok' | 'missing' | 'failed', texture }
       this.clear();
@@ -58,8 +84,9 @@
     }
 
     clear() {
+      this.selectBone(null);
       for (const { mesh } of this.items) mesh.geometry.dispose();
-      for (const lines of this.boneLines) { lines.geometry.dispose(); lines.material.dispose(); }
+      for (const { segments } of this.boneLines) { segments.geometry.dispose(); segments.material.dispose(); }
       for (const { texture } of this.images.values()) texture?.dispose();
       this.disposeMaterials();
       this.world.clear();
@@ -95,18 +122,18 @@
           }
         }
       }
-      for (const { visible, matrix, lines } of scene.bones) {
+      for (const entry of scene.bones) {
         const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(lines), 3));
+        geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(entry.lines.length), 3));
         const material = new THREE.LineBasicMaterial({ color: 0x4c9dff, depthTest: false, transparent: true });
         const segments = new THREE.LineSegments(geometry, material);
         segments.matrixAutoUpdate = false;
-        segments.matrix.fromArray(matrix);
+        segments.frustumCulled = false; // 動かすたびに範囲を計算しないで済む
         segments.renderOrder = 1;
-        segments.userData.visible = visible;
         this.world.add(segments);
-        this.boneLines.push(segments);
+        this.boneLines.push({ entry, segments });
       }
+      this.pose();
       this.applyMaterials();
       this.toggle();
       this.fit();
@@ -126,8 +153,11 @@
       geometry.setAttribute('uv', new THREE.BufferAttribute(out, 2));
     }
 
+    /** 隠れているものは、表示するときまで計算しない。 */
     update(object) {
-      const { geometry } = this.items.find((i) => i.object === object).mesh, { shape } = object;
+      const item = this.items.find((i) => i.object === object), { geometry } = item.mesh, { shape } = object;
+      item.stale = !item.mesh.visible;
+      if (item.stale) return;
       const { positions: p, normals: n } = shape.evaluate(object.keys?.map((k) => k.value), object.pinned);
       const position = geometry.attributes.position, normal = geometry.attributes.normal, { cornerVert } = shape.mesh;
       shape.corners.forEach((c, i) => {
@@ -232,13 +262,16 @@
     // ---- 表示
 
     toggle() {
-      for (const lines of this.boneLines) lines.visible = this.showBones && lines.userData.visible;
+      for (const { entry, segments } of this.boneLines) segments.visible = this.showBones && entry.visible;
+      this.placeHandle();
       if (this.grid) this.grid.visible = this.showGrid;
       this.draw();
     }
 
     setVisible(object, visible) {
-      this.items.find((i) => i.object === object).mesh.visible = visible;
+      const item = this.items.find((i) => i.object === object);
+      item.mesh.visible = visible;
+      if (visible && item.stale) this.update(object);
       this.draw();
     }
 
@@ -309,9 +342,124 @@
     setOrthographic(on) {
       if (on === this.isOrthographic) return;
       const half = this.halfHeight(), direction = this.direction();
-      this.camera = this.controls.object = on ? this.orthographic : this.perspective;
+      this.camera = this.controls.object = this.gizmo.camera = on ? this.orthographic : this.perspective;
       this.camera.add(this.light);
       this.frame(this.controls.target.clone(), direction, half);
+    }
+
+    // ---- ボーン
+
+    setUpBones() {
+      const { canvas, stage } = this;
+      this.selected = null; // { entry, bone }
+      this.marker = new THREE.Mesh(octahedron(), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.7, depthTest: false, side: THREE.DoubleSide }));
+      this.marker.matrixAutoUpdate = false;
+      this.marker.renderOrder = 1;
+      this.marker.frustumCulled = false;
+      // 輪は、ボーンの根元に置いた handle を回す。base は、handle が回る前の向き
+      this.handle = new THREE.Group();
+      this.base = new THREE.Quaternion();
+      this.gizmo = new THREE.TransformControls(this.camera, canvas);
+      this.gizmo.setMode('rotate');
+      this.gizmo.setSpace('local');
+      this.gizmo.showXYZE = false; // 輪の内側は、視点の操作とボーンを選ぶのに使う
+      stage.add(this.handle, this.gizmo.getHelper());
+      this.gizmo.addEventListener('change', () => this.draw());
+      this.gizmo.addEventListener('dragging-changed', (event) => { this.controls.enabled = !event.value; });
+      this.gizmo.addEventListener('objectChange', () => {
+        const turn = new THREE.Euler().setFromQuaternion(this.base.clone().invert().multiply(this.handle.quaternion), 'ZYX');
+        this.onTurn?.(nearestTurn([turn.x, turn.y, turn.z].map((v) => (v * 180) / Math.PI), this.selected.bone.turn));
+      });
+
+      // 2本目の指が触れたら、輪で回すのをやめて、拡大や移動にする
+      const fingers = new Set();
+      let tap = null;
+      canvas.addEventListener('pointerdown', (event) => {
+        fingers.add(event.pointerId);
+        if (fingers.size < 2) return;
+        tap = null;
+        this.letGo(true);
+        this.gizmo.enabled = false;
+      }, { capture: true });
+      const lift = (event) => { fingers.delete(event.pointerId); if (!fingers.size) this.gizmo.enabled = true; };
+      canvas.addEventListener('pointerup', lift);
+      canvas.addEventListener('pointercancel', (event) => { tap = null; this.letGo(true); lift(event); });
+
+      // 動かさずに離したら、ボーンを選ぶ。輪が別のボーンに重なっていても選べるように、輪の上も受け付ける
+      canvas.addEventListener('pointerdown', (event) => {
+        if (fingers.size === 1) tap = event.button ? null : { x: event.clientX, y: event.clientY, turn: this.gizmo.dragging && this.selected.bone.turn };
+      });
+      canvas.addEventListener('pointerup', (event) => {
+        const kind = event.pointerType === 'mouse' ? 'mouse' : 'other', { x, y, turn } = tap || {};
+        const still = tap && Math.hypot(event.clientX - x, event.clientY - y) <= TAP[turn ? 'mouse' : kind];
+        tap = null;
+        const found = still && this.showBones && this.boneAt(event.clientX, event.clientY, REACH[kind]);
+        if (!found || (turn && found.bone === this.selected.bone)) return;
+        if (turn && turn !== this.selected.bone.turn) this.onTurn?.(turn); // 押したときのわずかなずれで回った分を戻す
+        this.onPick?.(found);
+      });
+    }
+
+    /** 輪から手を離した扱いにする。back なら、回し始める前に戻す。 */
+    letGo(back) {
+      if (!this.gizmo.dragging) return;
+      if (back) this.gizmo.reset();
+      this.gizmo.pointerUp(null);
+    }
+
+    /** 画面のその位置にいちばん近いボーン。同じくらい近ければ、手前のもの。 */
+    boneAt(x, y, reach) {
+      this.stage.updateMatrixWorld(true);
+      const { left, top, width, height } = this.canvas.getBoundingClientRect(), found = [], end = [new THREE.Vector3(), new THREE.Vector3()];
+      for (const { entry, segments } of this.boneLines) {
+        if (!entry.visible) continue;
+        entry.bones.forEach((bone, i) => {
+          const [a, b] = end.map((v, n) => v.fromArray(entry.lines, i * 6 + n * 3).applyMatrix4(segments.matrixWorld).project(this.camera));
+          if (Math.abs(a.z) > 1 || Math.abs(b.z) > 1) return; // カメラの後ろ
+          const at = (v) => [left + ((v.x + 1) / 2) * width - x, top + ((1 - v.y) / 2) * height - y];
+          const [ax, ay] = at(a), [bx, by] = at(b), dx = bx - ax, dy = by - ay;
+          const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+          const distance = Math.hypot(ax + dx * t, ay + dy * t);
+          if (distance <= reach) found.push({ entry, bone, distance, depth: a.z + (b.z - a.z) * t });
+        });
+      }
+      const nearest = Math.min(...found.map((f) => f.distance));
+      return found.filter((f) => f.distance < nearest + 2).sort((a, b) => a.depth - b.depth)[0] || null;
+    }
+
+    selectBone(selected) {
+      this.letGo(false);
+      this.selected = selected;
+      this.placeHandle();
+      this.draw();
+    }
+
+    pose() {
+      for (const { object, mesh } of this.items) { mesh.matrix.fromArray(object.matrix); mesh.matrixWorldNeedsUpdate = true; }
+      for (const { entry, segments } of this.boneLines) {
+        segments.geometry.attributes.position.array.set(entry.lines);
+        segments.geometry.attributes.position.needsUpdate = true;
+        segments.matrix.fromArray(entry.matrix);
+        segments.matrixWorldNeedsUpdate = true;
+      }
+      this.placeHandle();
+      this.draw();
+    }
+
+    /** 選んだボーンの強調と、回すための輪を、今の位置に合わせる。 */
+    placeHandle() {
+      const { marker, handle, gizmo, selected } = this;
+      if (!selected || !this.showBones) { gizmo.detach(); marker.removeFromParent(); return; }
+      const { entry, bone } = selected, at = (matrix) => new THREE.Matrix4().fromArray(entry.matrix).multiply(new THREE.Matrix4().fromArray(matrix));
+      this.world.add(marker);
+      marker.matrix.copy(at(bone.matrix)).scale(new THREE.Vector3(bone.length, bone.length, bone.length));
+      marker.matrixWorldNeedsUpdate = true;
+      this.world.updateMatrixWorld();
+      const place = this.world.matrixWorld.clone().multiply(at(bone.base)), scale = new THREE.Vector3();
+      place.decompose(handle.position, this.base, scale);
+      const [x, y, z] = bone.turn.map((v) => (v * Math.PI) / 180);
+      handle.quaternion.copy(this.base).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'ZYX')));
+      if (gizmo.object !== handle) gizmo.attach(handle);
     }
 
     // ---- 下絵
@@ -377,6 +525,7 @@
       if (!width || !height) return;
       this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       this.renderer.setSize(width, height, false);
+      this.gizmo.setSize(RING / (height * 0.119)); // TransformControls は高さの 0.119 倍を基準にする
       this.shape();
       this.draw();
     }
