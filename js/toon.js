@@ -4,6 +4,8 @@
  *   Toon.set({ range: 40, outline: 0 })   // 見た目の設定。値の意味と初期値は DEFAULTS
  *   Toon.shade(material)                  // MeshStandardMaterial を、影が段で分かれる塗りにする
  *   Toon.line(material)                   // MeshBasicMaterial を、輪郭線にする。頂点を outward の向きへ押し出す
+ *   Toon.back(material)                   // MeshBasicMaterial を、隠した裏面の奥行きだけを描くものにする
+ *   Toon.hide(texture)                    // その奥行き。これより奥の輪郭線を描かない。null なら、すべて描く
  *   Toon.outward(positions, merged)       // 押し出す向き。positions は3つずつで1つの三角形、merged は一緒に動く頂点の番号
  *
  * lilToon の設定は .blend に入っていないので、影色などはすべてのマテリアルで共通の値を使う。
@@ -34,6 +36,7 @@
     toonEdge: color(1, 0.1, 0), // 境界の色。成分ごとの、明るい側に寄せる割合
     toonRimColor: color(0.66, 0.5, 0.48),
     lineWidth: { value: 0 }, lineHeight: { value: 1 }, lineLimit: { value: 1 },
+    lineBacks: { value: null }, lineHide: { value: false },
   };
   const BACK = 1; // THREE.BackSide。vendor/three.js には入れていない
   const LINE = [0.6, 0.56, 0.73]; // 輪郭線の色。元の色に掛ける
@@ -97,6 +100,13 @@ float linePixel = 2.0 / lineHeight / projectionMatrix[1][1] * (isOrthographic ? 
 vec3 lineWay = normalMatrix * outward;
 mvPosition.xyz += lineWay / max(length(lineWay), 1e-6) * lineWidth * min(linePixel, lineLimit);
 gl_Position = projectionMatrix * mvPosition;`);
+    // 輪郭線は裏面を押し出したものなので、面の開いた所では、隠した裏面を塗りつぶしてしまう。その分を除く
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', /* glsl */`uniform highp sampler2D lineBacks;
+uniform bool lineHide;
+bool lineBehind(int x, int y) { return gl_FragCoord.z >= texelFetch(lineBacks, ivec2(gl_FragCoord.xy) + ivec2(x, y), 0).r; }
+void main() {
+// 縁の1画素は残す。除くと、なめらかにした面の縁に、線の下の色が点々と出る
+if (lineHide && lineBehind(0, 0) && lineBehind(1, 0) && lineBehind(-1, 0) && lineBehind(0, 1) && lineBehind(0, -1)) discard;`);
   }
 
   function shade(material) { material.onBeforeCompile = shadeProgram; return material; }
@@ -106,6 +116,20 @@ gl_Position = projectionMatrix * mvPosition;`);
     material.side = BACK;
     material.color.multiply(new THREE.Color().setRGB(...LINE, THREE.SRGBColorSpace));
     return material;
+  }
+
+  function back(material) {
+    material.side = BACK;
+    material.colorWrite = false;
+    // 輪郭線とほぼ同じ奥行きになるので、少し手前にする
+    material.polygonOffset = true;
+    material.polygonOffsetFactor = material.polygonOffsetUnits = -2;
+    return material;
+  }
+
+  function hide(texture) {
+    uniforms.lineBacks.value = texture;
+    uniforms.lineHide.value = Boolean(texture);
   }
 
   /**
@@ -140,5 +164,5 @@ gl_Position = projectionMatrix * mvPosition;`);
     return out;
   }
 
-  root.Toon = { DEFAULTS, set, size, shade, line, outward };
+  root.Toon = { DEFAULTS, set, size, shade, line, back, hide, outward };
 })(globalThis);

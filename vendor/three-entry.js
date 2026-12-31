@@ -6,9 +6,9 @@
  *   npx esbuild <このファイル> --bundle --minify --format=iife --global-name=THREE --legal-comments=inline --outfile=<vendor/three.js>
  */
 export {
-  AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Euler, FrontSide, GridHelper, Group,
+  AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, DepthTexture, DirectionalLight, DoubleSide, Euler, FrontSide, GridHelper, Group,
   HemisphereLight, LineBasicMaterial, LineSegments, Matrix4, Box3, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera,
-  PlaneGeometry, Quaternion, RepeatWrapping, Scene, SRGBColorSpace, Texture, Vector3, WebGLRenderer,
+  PlaneGeometry, Quaternion, RepeatWrapping, Scene, SRGBColorSpace, Texture, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 export { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 export { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';

@@ -76,7 +76,7 @@ Choose "Toon" under "Display" to show the model with stepped shadows and outline
 
 The shadows are made in a similar way to [lilToon](https://github.com/lilxyzw/lilToon), with two shadow colors and a tinted border. The settings you made in Unity are not in the `.blend` file, so the same colors are used for all materials, and the result is not identical to Unity. MatCap, fur, glitter, and shadows cast by one part on another, such as hair on the face, are not shown.
 
-The light moves with the camera. Outlines are not drawn for materials that are translucent as a whole. They are drawn with the back side of faces, so that side can be seen even while "Hide back faces" is on. If the display is slow, set "Outline width" to 0.
+The light moves with the camera. Outlines are not drawn for materials that are translucent as a whole. While "Hide back faces" is on, openings such as sleeves and hems also get a thin line along the edge of the hidden faces. If the display is slow, set "Outline width" to 0.
 
 ### Reference images
 
