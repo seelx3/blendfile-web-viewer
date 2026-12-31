@@ -11,6 +11,7 @@
  *   view.selectBone({ entry, bone }) // 強調して、回すための輪を付ける。entry は scene.bones の1つ。null で外す
  *   view.onPick = ({ entry, bone }) => {}  // ボーンの表示中に、画面の上で選ばれた
  *   view.onTurn = (turn) => {}       // 輪で回された。turn は bone.turn と同じ、3つの角度
+ *   view.setToon(values)             // トゥーン表示の設定。値は toon.js の DEFAULTS と同じ形
  *   view.setSheet('front', canvas)   // 下絵。view.sheets.front の size などを変えたら view.draw()
  */
 (function (root) {
@@ -73,8 +74,9 @@
       this.showBones = false;
       this.wireframe = false;
       this.hideBacks = true; // true なら、すべてのマテリアルで面の裏側を描かない
-      this.mode = 'lit';
-      this.items = [];
+      this.mode = 'lit'; // 'lit' | 'toon' | 'texture' | 'clay'
+      this.outline = false; // トゥーン表示で、輪郭線を付けるか
+      this.items = []; // { object, mesh, line, stale, bent }。line は輪郭線、bent は形が変わって線の向きが古いか
       this.boneLines = []; // { entry, segments }
       this.sheets = { front: null, side: null }; // 下絵。{ mesh, center, height, opacity, size, x, y, flip }
       this.images = new Map(); // scene.js の画像 → { state: 'ok' | 'missing' | 'failed', texture }
@@ -96,8 +98,9 @@
     }
 
     disposeMaterials() {
-      for (const material of this.materials?.values() || []) material.dispose();
+      for (const list of [this.materials, this.lines]) for (const material of list?.values() || []) material?.dispose();
       this.materials = new Map();
+      this.lines = new Map();
     }
 
     show(scene) {
@@ -112,7 +115,10 @@
         mesh.matrix.fromArray(object.matrix);
         mesh.visible = object.visible;
         this.world.add(mesh);
-        this.items.push({ object, mesh });
+        const line = new THREE.Mesh(geometry, []); // 位置と表示は mesh に合わせる
+        line.visible = false;
+        mesh.add(line);
+        this.items.push({ object, mesh, line, bent: true });
         this.placeUv(object, geometry);
         this.update(object);
         for (const slot of object.materials) {
@@ -167,6 +173,8 @@
       position.needsUpdate = normal.needsUpdate = true;
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
+      item.bent = true;
+      this.placeLine(item);
       this.draw();
     }
 
@@ -174,8 +182,33 @@
 
     applyMaterials() {
       this.disposeMaterials();
-      for (const { object, mesh } of this.items) mesh.material = object.shape.groups.map((g) => this.material(object.materials[g.material]));
+      for (const item of this.items) {
+        const { object, mesh, line } = item, each = (make) => object.shape.groups.map((g) => make.call(this, object.materials[g.material]));
+        mesh.material = each(this.material);
+        line.material = this.mode === 'toon' ? each(this.line) : [];
+        this.placeLine(item);
+      }
       this.draw();
+    }
+
+    setToon(values) {
+      Toon.set(values);
+      this.outline = values.outline > 0;
+      for (const item of this.items) this.placeLine(item);
+      this.draw();
+    }
+
+    /** 輪郭線を出すか決め、押し出す向きを今の形に合わせる。隠れている間は計算しない。 */
+    placeLine(item) {
+      const { mesh, line } = item, { geometry } = mesh;
+      line.visible = this.mode === 'toon' && this.outline && !this.wireframe;
+      if (!line.visible || !mesh.visible || item.stale || !item.bent) return;
+      const { array } = geometry.attributes.position;
+      item.merged ||= Toon.merge(array);
+      if (!geometry.attributes.outward) geometry.setAttribute('outward', new THREE.BufferAttribute(new Float32Array(array.length), 3));
+      Toon.outward(array, item.merged, geometry.attributes.outward.array);
+      geometry.attributes.outward.needsUpdate = true;
+      item.bent = false;
     }
 
     texture(source, color) {
@@ -187,7 +220,9 @@
 
     material(source) {
       if (this.materials.has(source)) return this.materials.get(source);
-      const plain = this.mode === 'clay' || !source, lit = this.mode !== 'texture' && !(source?.unlit && !plain);
+      const toon = this.mode === 'toon', plain = this.mode === 'clay' || !source;
+      // 光を受けないマテリアルも、トゥーン表示では影を付ける。Blender でのトゥーンの見た目は、発光で作ることが多い
+      const lit = toon || (this.mode !== 'texture' && !(source?.unlit && !plain));
       const material = lit ? new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }) : new THREE.MeshBasicMaterial();
       material.wireframe = this.wireframe;
       material.side = this.hideBacks || source?.culled ? THREE.FrontSide : THREE.DoubleSide;
@@ -214,8 +249,19 @@
           }
         }
       }
+      if (toon) Toon.shade(material);
       this.materials.set(source, material);
       return material;
+    }
+
+    /** 輪郭線のマテリアル。全体が半透明なら、線が透けて見えるので付けない。 */
+    line(source) {
+      if (this.lines.has(source)) return this.lines.get(source);
+      const { map, alphaMap, color, transparent, depthWrite, alphaTest } = this.material(source);
+      // 画像の透明な部分には線を出さない
+      const line = transparent && !depthWrite ? null : Toon.line(new THREE.MeshBasicMaterial({ map, alphaMap, color, alphaTest: alphaTest && Math.max(0.5, alphaTest) }));
+      this.lines.set(source, line);
+      return line;
     }
 
     applyAlpha(material, source, alpha, base) {
@@ -272,6 +318,7 @@
       const item = this.items.find((i) => i.object === object);
       item.mesh.visible = visible;
       if (visible && item.stale) this.update(object);
+      else this.placeLine(item);
       this.draw();
     }
 
@@ -291,6 +338,7 @@
       const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
       const aspect = this.canvas.clientWidth / this.canvas.clientHeight || 1;
       this.reach = Math.max(size.x, size.y, size.z) || 1;
+      Toon.size(this.canvas.clientHeight || 1, this.reach);
       const half = Math.max(size.y / 2, size.x / 2 / aspect) * 1.15;
       this.frame(center, new THREE.Vector3(...DIRECTIONS.front), Math.max(half, this.reach * 0.03), size.z / 2);
       this.placeGrid(this.reach);
@@ -529,6 +577,7 @@
       this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       this.renderer.setSize(width, height, false);
       this.gizmo.setSize(RING / (height * 0.119)); // TransformControls は高さの 0.119 倍を基準にする
+      Toon.size(height, this.reach || 1);
       this.shape();
       this.draw();
     }

@@ -23,6 +23,7 @@
   <label data-needs="scene">Display
     <select id="mode">
       <option value="lit">Shaded</option>
+      <option value="toon">Toon</option>
       <option value="texture">Texture only</option>
       <option value="clay">Shape only</option>
     </select>
@@ -59,6 +60,17 @@
   </nav>
   <aside id="panel" aria-label="Details" hidden>
     <p id="summary" data-page="about"></p>
+    <details id="toon" data-page="about" open hidden><summary>Toon</summary>
+      <p id="toonNote">These settings apply to all materials. lilToon settings made in Unity are not in the .blend file, so they are not used.</p>
+        <div class="key" data-toon="range"><span>Shadow range</span><input type="number" min="0" max="100" step="1" aria-label="Shadow range"><small>%</small><input type="range" min="0" max="100" step="1" aria-label="Shadow range"></div>
+        <div class="key" data-toon="blur"><span>Shadow blur</span><input type="number" min="0" max="100" step="1" aria-label="Shadow blur"><small>%</small><input type="range" min="0" max="100" step="1" aria-label="Shadow blur"></div>
+        <div class="key" data-toon="strength"><span>Shadow strength</span><input type="number" min="0" max="100" step="1" aria-label="Shadow strength"><small>%</small><input type="range" min="0" max="100" step="1" aria-label="Shadow strength"></div>
+        <div class="key" data-toon="across"><span>Light from the left or right</span><input type="number" min="-180" max="180" step="1" aria-label="Light from the left or right"><small>°</small><input type="range" min="-180" max="180" step="1" aria-label="Light from the left or right"></div>
+        <div class="key" data-toon="up"><span>Light from above or below</span><input type="number" min="-90" max="90" step="1" aria-label="Light from above or below"><small>°</small><input type="range" min="-90" max="90" step="1" aria-label="Light from above or below"></div>
+        <div class="key" data-toon="outline"><span>Outline width</span><input type="number" min="0" max="5" step="0.1" aria-label="Outline width"><small>px</small><input type="range" min="0" max="5" step="0.1" aria-label="Outline width"></div>
+        <div class="key" data-toon="rim"><span>Rim light</span><input type="number" min="0" max="100" step="1" aria-label="Rim light"><small>%</small><input type="range" min="0" max="100" step="1" aria-label="Rim light"></div>
+      <div class="tools"><button id="resetToon">Reset the toon settings</button></div>
+    </details>
     <details id="notices" data-page="about" open><summary>Differences from Blender</summary><ul></ul></details>
     <details id="objects" data-page="about" open><summary>Objects</summary><ul></ul></details>
     <details id="compare" data-page="compare" open><summary>Candidates</summary>
@@ -169,6 +181,7 @@
 <script src="js/blend.js"></script>
 <script src="js/mesh.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/toon.js"></script>
 <script src="js/view.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/slider.js"></script>
@@ -176,6 +189,7 @@
 <script src="js/candidates.js"></script>
 <script src="js/reference.js"></script>
 <script src="js/pose.js"></script>
+<script src="js/shading.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

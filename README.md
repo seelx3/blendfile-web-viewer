@@ -16,6 +16,7 @@ Preview Blender `.blend` files in your browser, without installing Blender. It i
 - Choose a bone and rotate it, to check how the weights deform the model
 - Move shape keys with the same name in several meshes together, such as the face, eyes, and eyelashes
 - Keep several sets of values as named candidates, and switch between them to compare
+- Switch to a toon display close to lilToon, with stepped shadows and outlines
 - View from the front, side, or diagonal, with an orthographic view
 - Lay your own front and side drawings over the model as reference images
 - Copy or save the shape key values as JSON, and load them again
@@ -69,6 +70,14 @@ Turn on "Bones" and click a bone on the model, or choose one from the list under
 
 "Reset this bone" and "Reset the pose" go back to the saved pose. The pose is not saved, and it is not part of the candidates or the shape key values.
 
+### Toon display
+
+Choose "Toon" under "Display" to show the model with stepped shadows and outlines. You can adjust the shadows, the direction of the light, the width of the outlines, and the rim light under "Toon" in the details. Your browser remembers these settings and uses them for every file.
+
+The shadows are made in a similar way to [lilToon](https://github.com/lilxyzw/lilToon), with two shadow colors and a tinted border. The settings you made in Unity are not in the `.blend` file, so the same colors are used for all materials, and the result is not identical to Unity. MatCap, fur, glitter, and shadows cast by one part on another, such as hair on the face, are not shown.
+
+The light moves with the camera. Outlines are not drawn for materials that are translucent as a whole. They are drawn with the back side of faces, so that side can be seen even while "Hide back faces" is on. If the display is slow, set "Outline width" to 0.
+
 ### Reference images
 
 Under "Reference images", choose an image for the front or for the side. The view switches to the orthographic view from that direction, and the image is laid over the model. You can adjust its opacity, size, and position, and flip it if it faces the other way. "Fit to the current view" places it again in the middle of what you see, so zoom in on the face first if the drawing shows only the face.
@@ -88,7 +97,7 @@ The image follows the model when you pan or zoom. It is hidden while you look fr
 
 ## Development
 
-`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/reference.js` is the interface for reference images, and `js/pose.js` for moving bones. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
+`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/toon.js` has the shaders for the toon display, and `js/shading.js` its settings. `js/reference.js` is the interface for reference images, and `js/pose.js` for moving bones. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
 
 - `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. Add `--pose` to compare them after rotating the bones. It needs Node.js and the `bpy` package.
 - `node tests/keys.js` checks how shape keys are grouped, and how their values are written and read.
