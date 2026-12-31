@@ -1,4 +1,4 @@
-/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js、候補の比較は candidates.js、ポーズは pose.js、下絵は reference.js が受け持つ。 */
+/* 画面の操作。ファイルを受け取り、scene.js で読み、view.js に渡す。シェイプキーの調整は adjust.js、候補の比較は candidates.js、トゥーン表示の調整は shading.js、ポーズは pose.js、下絵は reference.js が受け持つ。 */
 (function () {
   'use strict';
 
@@ -126,6 +126,7 @@
     $('#images ul').replaceChildren(...[...view.images].map(([image, { state }]) => element('li', image.name, ...(states[state] ? [element('small', t(states[state], image.fileName))] : []))));
     adjust.show();
     pose.show();
+    shading.show();
     showViews();
     showTabs();
   }
@@ -202,6 +203,7 @@
   const candidates = new Candidates({ adjust, say, tell });
   const pose = new Pose({ view, repose, showBones: () => { if (!view.showBones) showBones(true); }, reveal: revealPose });
 
+  const shading = new Shading({ view });
   const reference = new Reference({ view, say });
   function showViews() {
     document.querySelector('[data-cmd=ortho]').setAttribute('aria-pressed', String(view.isOrthographic));
@@ -249,7 +251,7 @@
       if (files.length) take(files);
     });
   }
-  $('#mode').addEventListener('change', (event) => { view.mode = event.target.value; view.applyMaterials(); });
+  $('#mode').addEventListener('change', (event) => { view.mode = event.target.value; view.applyMaterials(); shading.show(); });
   $('#dismiss').addEventListener('click', () => say(null));
   for (const node of document.querySelectorAll('[data-language]')) node.addEventListener('click', () => { I18n.set(node.dataset.language); refresh(); });
 

@@ -247,6 +247,8 @@
       sharpEdges: mesh.sharpEdges.concat(mesh.sharpEdges.map(([a, b]) => [target[a], target[b]])),
       // 左右で向きの基準が変わるので、カスタム法線は使わず左右対称に計算し直す
       customNormals: null, freeNormals: null,
+      origin: Int32Array.from({ length: n + copied.length }, (_, v) => { const from = v < n ? v : copied[v - n]; return mesh.origin ? mesh.origin[from] : from; }),
+      side: Uint8Array.from({ length: n + copied.length }, (_, v) => (v < n ? mesh.side?.[v] || 0 : (mesh.side?.[copied[v - n]] || 0) * 2 + 1)),
     };
     const move = (p) => {
       const out = new Float32Array(next.vertexCount * 3);
@@ -499,13 +501,19 @@
       this.groupNames = groupNames;
       this.steps = [];
       let mesh = data, p = this.applyKeys(data.keys?.keys.map((k) => k.value));
+      this.rest = data.keys?.keys[0].positions || data.positions; // シェイプキーとボーンで動かす前の、すべての頂点の位置
+      this.pulls = new Set(data.keys?.keys.map((k) => this.groupNames.indexOf(k.group))); // 動きに関わる頂点グループの番号
       for (const modifier of modifiers) {
         let step = null;
         if (modifier.type === 'mirror') {
           const result = mirror(mesh, p, { ...modifier, groupNames });
           mesh = result.mesh;
           step = result.move;
-        } else if (mesh.weights) step = deform(mesh, modifier.matrices);
+          this.rest = step(this.rest);
+        } else if (mesh.weights) {
+          step = deform(mesh, modifier.matrices);
+          modifier.matrices.forEach((m, group) => { if (m) this.pulls.add(group); });
+        }
         if (step) { this.steps.push(step); p = step(p); }
       }
       this.mesh = mesh;
@@ -537,6 +545,44 @@
         }
       });
       return out;
+    }
+
+    /**
+     * 頂点ごとの番号。別々の頂点でも、同じ位置にあり、いつも一緒に動くものは同じ番号にする(継ぎ目で分かれた頂点など)。
+     * 閉じた唇のように、今は重なっていても、シェイプキーやボーンで離れるものは分ける。
+     */
+    twins() {
+      const { mesh, rest, pulls } = this, { weights } = mesh, count = mesh.vertexCount, round = (v) => Math.round(v * 1e5);
+      const signs = Array.from({ length: count }, (_, v) => {
+        const sign = `${rest[v * 3]},${rest[v * 3 + 1]},${rest[v * 3 + 2]}`;
+        const pull = [];
+        if (weights) for (let i = weights.start[v]; i < weights.start[v + 1]; i++) if (pulls.has(weights.groups[i]) && weights.weights[i] >= 0.0005) pull.push(`${weights.groups[i]}:${weights.weights[i].toFixed(3)}`);
+        return pull.length ? `${sign}/${pull.sort()}` : sign;
+      });
+      const seen = new Map();
+      for (const sign of signs) seen.set(sign, (seen.get(sign) || 0) + 1);
+      // シェイプキーの動きは、重なっている頂点の分だけ比べる。数が多いので、文字にせず2つの数にまとめる
+      const pairs = new Map(), first = new Int32Array(count), second = new Int32Array(count);
+      signs.forEach((sign, v) => { if (seen.get(sign) > 1) { const from = mesh.origin ? mesh.origin[v] : v; if (pairs.has(from)) pairs.get(from).push(v); else pairs.set(from, [v]); } });
+      this.data.keys?.keys.forEach(({ moved, delta }, index) => {
+        for (let n = 0; n < moved.length; n++) {
+          const list = pairs.get(moved[n]), x = round(delta[n * 3]), y = round(delta[n * 3 + 1]), z = round(delta[n * 3 + 2]);
+          if (!list || (!x && !y && !z)) continue;
+          for (const v of list) {
+            // ミラーの写しは逆へ動くので、元の側とは分ける
+            for (const part of [index, x, y, z, mesh.side ? mesh.side[v] : 0]) {
+              first[v] = Math.imul(first[v] ^ part, 0x01000193) + 1;
+              second[v] = Math.imul(second[v] + part, 0x5bd1e995) ^ (second[v] >>> 15);
+            }
+          }
+        }
+      });
+      const numbers = new Map();
+      return Uint32Array.from(signs, (sign, v) => {
+        const all = `${sign}|${first[v]}|${second[v]}`;
+        if (!numbers.has(all)) numbers.set(all, numbers.size);
+        return numbers.get(all);
+      });
     }
 
     evaluate(values, pinned) {

@@ -208,6 +208,43 @@ async function check(browser, name, options) {
   const diagonal = await frame();
   await page.click('[data-cmd=ortho]');
 
+  // トゥーン表示。設定の欄は、選んでいる間だけ出る。形を変えると、輪郭線もついてくる
+  const mode = async (value) => { if (name === 'phone') await page.click('[data-cmd=menu]'); await page.selectOption('#mode', value); if (name === 'phone') await page.mouse.click(100, 400); };
+  const toon = async (label, value) => { await tab('about'); const input = page.locator(`[data-toon=${label}] input[type=number]`); await input.fill(value); await input.press('Enter'); };
+  await fit();
+  await tab('about');
+  assert(await page.locator('#toon').isHidden());
+  const shaded = await frame();
+  await mode('toon');
+  assert(await page.locator('#toon').isVisible() && await page.locator('#resetToon').isDisabled());
+  const cartoon = await frame();
+  assert.notEqual(cartoon, shaded, 'トゥーン表示に変わっていない');
+  await shot('toon');
+  for (const [label, value] of [['range', '70'], ['blur', '60'], ['strength', '20'], ['across', '90'], ['up', '-40'], ['outline', '0'], ['rim', '100']]) {
+    await toon(label, value);
+    assert.notEqual(await frame(), cartoon, `設定が効いていない: ${label}`);
+    await page.click('#resetToon');
+    await same(cartoon, `設定が戻っていない: ${label}`);
+  }
+  await toon('outline', '9');
+  assert.equal(await page.locator('[data-toon=outline] input[type=number]').inputValue(), '5');
+  const cheeks = await number('頬_幅').inputValue();
+  await type('頬_幅', '0.8');
+  const bent = await frame();
+  await mode('lit'); // 選び直すと、すべて作り直す
+  await mode('toon');
+  await same(bent, '輪郭線が形についてきていない');
+  await type('頬_幅', cheeks);
+  await page.click('[data-cmd=ortho]');
+  await tab('about');
+  await page.click('#resetToon');
+  await shot('toon-ortho');
+  await page.click('[data-cmd=ortho]');
+  await fit();
+  await same(cartoon, 'トゥーン表示が元に戻らない');
+  await mode('lit');
+  await same(shaded, '元の表示に戻らない');
+
   // 下絵。左上だけが緑の、赤い絵を重ねる。選ぶと、見える視点に切り替わる
   const picture = Buffer.from(await page.evaluate(() => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 }), c = canvas.getContext('2d');

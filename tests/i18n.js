@@ -10,11 +10,11 @@ const keys = new Set([...dictionary.matchAll(/^ {4}'((?:[^'\\]|\\.)*)':/gm)].map
 
 const used = new Set();
 const html = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '');
-const SAME = /^(EN|日本語|English|Blend File Web Viewer|[A-Z\d?%]( \/ [A-Z\d])*|Ctrl\+\w|\.|°)$/; // 両方の言語で同じもの
+const SAME = /^(EN|日本語|English|Blend File Web Viewer|[A-Z\d?%]( \/ [A-Z\d])*|Ctrl\+\w|\.|°|px)$/; // 両方の言語で同じもの
 for (const [, text] of html.matchAll(/>([^<]+)</g)) if (text.trim()) used.add(text.trim());
 for (const [, text] of html.matchAll(/ (?:title|aria-label|placeholder)="([^"]+)"/g)) used.add(text);
 used.add(html.match(/name="description" content="([^"]+)"/)[1]);
-for (const name of ['app', 'adjust', 'blend', 'candidates', 'keys', 'mesh', 'pose', 'reference', 'scene']) {
+for (const name of ['app', 'adjust', 'blend', 'candidates', 'keys', 'mesh', 'pose', 'reference', 'scene', 'shading']) {
   const code = read(`js/${name}.js`);
   for (const [, text] of code.matchAll(/(?:\bsay|\btell|\bfail|\bnote|\bt|BlendError|ValuesError|\[e\.message, \.\.\.e\.values\] :) ?[([]'((?:[^'\\]|\\.)*)'/g)) used.add(unescape(text));
   for (const [, a, b] of code.matchAll(/\bt\(\w+ \? '([^']+)' : '([^']+)'\)/g)) used.add(a).add(b);

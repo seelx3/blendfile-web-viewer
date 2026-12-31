@@ -61,7 +61,7 @@ body.dropping #canvas { opacity: .6; }
 #panel #search { flex: 1 1 6em; }
 #keys h3, #bones h3 { margin: 8px 0 2px; color: var(--dim); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 #boneName { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-#poseHint, #turnHint, #poseNote { color: var(--dim); font-size: 13px; }
+#poseHint, #turnHint, #poseNote, #toonNote { color: var(--dim); font-size: 13px; }
 #searchBones { flex: 1; }
 #bones { max-height: 320px; overflow-y: auto; }
 #bones button { display: block; width: 100%; padding-block: 3px; text-align: left; white-space: normal; overflow-wrap: anywhere; border: 1px solid transparent; }
