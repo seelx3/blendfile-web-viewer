@@ -4,8 +4,7 @@
  *   Toon.set({ range: 40, outline: 0 })   // 見た目の設定。値の意味と初期値は DEFAULTS
  *   Toon.shade(material)                  // MeshStandardMaterial を、影が段で分かれる塗りにする
  *   Toon.line(material)                   // MeshBasicMaterial を、輪郭線にする。頂点を outward の向きへ押し出す
- *   Toon.outward(positions, merged)       // 押し出す向き。positions は3つずつで1つの三角形
- *   Toon.merge(positions)                 // 同じ位置の頂点に、同じ番号を付ける
+ *   Toon.outward(positions, merged)       // 押し出す向き。positions は3つずつで1つの三角形、merged は一緒に動く頂点の番号
  *
  * lilToon の設定は .blend に入っていないので、影色などはすべてのマテリアルで共通の値を使う。
  * 光の明るさはいつも1とみなす。そのため、暗い所での黒つぶれや、白飛びは起きない。
@@ -32,7 +31,7 @@
     toonLight: { value: new THREE.Vector3() },
     toonRange: { value: 0 }, toonBlur: { value: 0 }, toonStrength: { value: 0 }, toonRim: { value: 0 },
     toonFirst: color(0.82, 0.76, 0.85), toonSecond: color(0.68, 0.66, 0.79), // 影色1、影色2
-    toonEdge: { value: new THREE.Color(1, 0.1, 0) }, // 境界の色。成分ごとの、明るい側に寄せる割合
+    toonEdge: color(1, 0.1, 0), // 境界の色。成分ごとの、明るい側に寄せる割合
     toonRimColor: color(0.66, 0.5, 0.48),
     lineWidth: { value: 0 }, lineHeight: { value: 1 }, lineLimit: { value: 1 },
   };
@@ -109,18 +108,8 @@ gl_Position = projectionMatrix * mvPosition;`);
     return material;
   }
 
-  function merge(positions) {
-    const found = new Map(), out = new Uint32Array(positions.length / 3);
-    for (let i = 0; i < out.length; i++) {
-      const key = `${positions[i * 3]},${positions[i * 3 + 1]},${positions[i * 3 + 2]}`;
-      if (!found.has(key)) found.set(key, found.size);
-      out[i] = found.get(key);
-    }
-    return out;
-  }
-
   /**
-   * 面の向きを、同じ位置の頂点で平均する。陰影用の法線は角や継ぎ目で分かれていて、そのまま押し出すと線が切れる。
+   * 面の向きを、merged の番号が同じ頂点で平均する。陰影用の法線は角や継ぎ目で分かれていて、そのまま押し出すと線が切れる。
    * 表と裏が同じ位置にある薄い板では平均が打ち消し合うので、面の向きから大きく外れたら、面の向きを使う。
    */
   function outward(p, merged, out = new Float32Array(p.length)) {
@@ -151,5 +140,5 @@ gl_Position = projectionMatrix * mvPosition;`);
     return out;
   }
 
-  root.Toon = { DEFAULTS, set, size, shade, line, merge, outward };
+  root.Toon = { DEFAULTS, set, size, shade, line, outward };
 })(globalThis);

@@ -100,6 +100,7 @@ The image follows the model when you pan or zoom. It is hidden while you look fr
 `js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/toon.js` has the shaders for the toon display, and `js/shading.js` its settings. `js/reference.js` is the interface for reference images, and `js/pose.js` for moving bones. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
 
 - `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. Add `--pose` to compare them after rotating the bones. It needs Node.js and the `bpy` package.
+- `node tests/toon.js` checks the direction of the outlines where vertices overlap, such as seams and closed lips.
 - `node tests/keys.js` checks how shape keys are grouped, and how their values are written and read.
 - `python tests/sample.py sample.blend` makes a simple model for testing (needs `bpy`), and `node tests/ui.js sample.blend` operates the page with it at PC and phone sizes (needs Playwright).
 - `node tests/i18n.js` checks for missing or unused translations.

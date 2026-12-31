@@ -100,6 +100,7 @@ Blenderの`.blend`ファイルを、Blenderを入れずにブラウザでプレ�
 `js/blend.js`がファイルの入れ物を読み、`js/mesh.js`と`js/scene.js`が中身を形とマテリアルに直し、`js/view.js`が描きます。`js/toon.js`はトゥーン表示のシェーダー、`js/shading.js`はその設定の画面です。`js/reference.js`は下絵、`js/pose.js`はボーンを動かす画面を受け持ちます。`js/keys.js`がシェイプキーをまとめて値を読み書きし、`js/adjust.js`と`js/candidates.js`がその画面を受け持ちます。
 
 - `python tests/compare.py <ファイルまたはフォルダ>`は、頂点の位置と法線をBlender本体の計算結果と照合します。`--pose`を付けると、ボーンを回した後の形を比べます。Node.jsと`bpy`パッケージが必要です。
+- `node tests/toon.js`は、継ぎ目や閉じた唇のように頂点が重なる所で、輪郭線の向きを確かめます。
 - `node tests/keys.js`は、シェイプキーのまとめ方と、値の読み書きを確かめます。
 - `python tests/sample.py sample.blend`は、確認用の簡単なモデルを作ります(`bpy`が必要)。`node tests/ui.js sample.blend`は、それを使ってパソコンとスマホの画面幅で画面を操作します(Playwrightが必要)。
 - `node tests/i18n.js`は、訳の漏れと使われていない訳を探します。

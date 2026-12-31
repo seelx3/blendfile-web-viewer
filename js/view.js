@@ -76,7 +76,7 @@
       this.hideBacks = true; // true なら、すべてのマテリアルで面の裏側を描かない
       this.mode = 'lit'; // 'lit' | 'toon' | 'texture' | 'clay'
       this.outline = false; // トゥーン表示で、輪郭線を付けるか
-      this.items = []; // { object, mesh, line, stale, bent }。line は輪郭線、bent は形が変わって線の向きが古いか
+      this.items = []; // { object, mesh, line, stale, bent, merged }。line は輪郭線、bent は形が変わって線の向きが古いか、merged は線をつなぐ頂点の番号
       this.boneLines = []; // { entry, segments }
       this.sheets = { front: null, side: null }; // 下絵。{ mesh, center, height, opacity, size, x, y, flip }
       this.images = new Map(); // scene.js の画像 → { state: 'ok' | 'missing' | 'failed', texture }
@@ -203,8 +203,8 @@
       const { mesh, line } = item, { geometry } = mesh;
       line.visible = this.mode === 'toon' && this.outline && !this.wireframe;
       if (!line.visible || !mesh.visible || item.stale || !item.bent) return;
-      const { array } = geometry.attributes.position;
-      item.merged ||= Toon.merge(array);
+      const { array } = geometry.attributes.position, { shape } = item.object;
+      if (!item.merged) { const twins = shape.twins(); item.merged = shape.corners.map((c) => twins[shape.mesh.cornerVert[c]]); }
       if (!geometry.attributes.outward) geometry.setAttribute('outward', new THREE.BufferAttribute(new Float32Array(array.length), 3));
       Toon.outward(array, item.merged, geometry.attributes.outward.array);
       geometry.attributes.outward.needsUpdate = true;
