@@ -512,6 +512,13 @@ async function check(browser, name, options) {
   await page.click('[data-language=en]');
   assert.match(await message(), /Not in this model: 鼻_高さ/);
 
+  // ファイル名が長くても、上のボタンは縮まず、文字が隣に重ならない
+  for (const language of ['ja', 'en']) {
+    await page.click(`[data-language=${language}]`);
+    await page.evaluate(() => { document.querySelector('#file').textContent = `${'長いファイル名_'.repeat(20)}.blend`; });
+    assert.deepEqual(await page.locator('#bar > button:visible').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), [], `縮んだボタン: ${language}`);
+  }
+
   for (const id of ['html', '#panel']) assert(await page.locator(id).evaluate((e) => e.scrollWidth <= e.clientWidth), `横にはみ出している: ${id}`);
   assert.deepEqual(errors, []);
   await context.close();
