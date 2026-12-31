@@ -22,6 +22,7 @@
   // 中心から見たカメラの向き。Blender のテンキー1(正面)、3(横)と同じ
   const DIRECTIONS = { front: [0, 0, 1], side: [1, 0, 0], diagonal: [Math.SQRT1_2, 0, Math.SQRT1_2] };
 
+  const BACKS = 1; // 隠した裏面の奥行きだけを描くメッシュの、レイヤーの番号
   const TAP = { mouse: 4, other: 10 }; // これより動いたら、選ぶ操作ではなく視点の操作とみなす(画素)
   const RING = 75; // ボーンを回す輪の半径(画素)
   const REACH = { mouse: 12, other: 24 }; // ボーンを選べる距離(画素)
@@ -76,9 +77,10 @@
       this.hideBacks = true; // true なら、すべてのマテリアルで面の裏側を描かない
       this.mode = 'lit'; // 'lit' | 'toon' | 'texture' | 'clay'
       this.outline = false; // トゥーン表示で、輪郭線を付けるか
-      this.items = []; // { object, mesh, line, stale, bent, merged }。line は輪郭線、bent は形が変わって線の向きが古いか、merged は線をつなぐ頂点の番号
+      this.items = []; // { object, mesh, line, back, stale, bent, merged }。line は輪郭線、back は輪郭線を出さない裏面、bent は形が変わって線の向きが古いか、merged は線をつなぐ頂点の番号
       this.boneLines = []; // { entry, segments }
       this.sheets = { front: null, side: null }; // 下絵。{ mesh, center, height, opacity, size, x, y, flip }
+      this.backs = new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) }); // 隠した裏面の奥行き
       this.images = new Map(); // scene.js の画像 → { state: 'ok' | 'missing' | 'failed', texture }
       this.clear();
       new ResizeObserver(() => this.resize()).observe(canvas);
@@ -98,9 +100,10 @@
     }
 
     disposeMaterials() {
-      for (const list of [this.materials, this.lines]) for (const material of list?.values() || []) material?.dispose();
+      for (const list of [this.materials, this.lines, this.backMaterials]) for (const material of list?.values() || []) material?.dispose();
       this.materials = new Map();
       this.lines = new Map();
+      this.backMaterials = new Map();
     }
 
     show(scene) {
@@ -116,9 +119,11 @@
         mesh.visible = object.visible;
         this.world.add(mesh);
         const line = new THREE.Mesh(geometry, []); // 位置と表示は mesh に合わせる
-        line.visible = false;
-        mesh.add(line);
-        this.items.push({ object, mesh, line, bent: true });
+        const back = new THREE.Mesh(geometry, []);
+        back.layers.set(BACKS);
+        line.visible = back.visible = false;
+        mesh.add(line, back);
+        this.items.push({ object, mesh, line, back, bent: true });
         this.placeUv(object, geometry);
         this.update(object);
         for (const slot of object.materials) {
@@ -183,9 +188,10 @@
     applyMaterials() {
       this.disposeMaterials();
       for (const item of this.items) {
-        const { object, mesh, line } = item, each = (make) => object.shape.groups.map((g) => make.call(this, object.materials[g.material]));
+        const { object, mesh, line, back } = item, each = (make) => object.shape.groups.map((g) => make.call(this, object.materials[g.material]));
         mesh.material = each(this.material);
         line.material = this.mode === 'toon' ? each(this.line) : [];
+        back.material = this.mode === 'toon' ? each(this.back) : [];
         this.placeLine(item);
       }
       this.draw();
@@ -200,8 +206,9 @@
 
     /** 輪郭線を出すか決め、押し出す向きを今の形に合わせる。隠れている間は計算しない。 */
     placeLine(item) {
-      const { mesh, line } = item, { geometry } = mesh;
+      const { mesh, line, back } = item, { geometry } = mesh;
       line.visible = this.mode === 'toon' && this.outline && !this.wireframe;
+      back.visible = line.visible && back.material.some(Boolean);
       if (!line.visible || !mesh.visible || item.stale || !item.bent) return;
       const { array } = geometry.attributes.position, { shape } = item.object;
       if (!item.merged) { const twins = shape.twins(); item.merged = shape.corners.map((c) => twins[shape.mesh.cornerVert[c]]); }
@@ -262,6 +269,15 @@
       const line = transparent && !depthWrite ? null : Toon.line(new THREE.MeshBasicMaterial({ map, alphaMap, color, alphaTest: alphaTest && Math.max(0.5, alphaTest) }));
       this.lines.set(source, line);
       return line;
+    }
+
+    /** 隠した裏面のマテリアル。裏面を描くものと、輪郭線を付けないものには要らない。 */
+    back(source) {
+      if (this.backMaterials.has(source)) return this.backMaterials.get(source);
+      const line = this.line(source);
+      const back = line && this.material(source).side === THREE.FrontSide ? Toon.back(new THREE.MeshBasicMaterial({ map: line.map, alphaMap: line.alphaMap, alphaTest: line.alphaTest })) : null;
+      this.backMaterials.set(source, back);
+      return back;
     }
 
     applyAlpha(material, source, alpha, base) {
@@ -578,13 +594,29 @@
       this.renderer.setSize(width, height, false);
       this.gizmo.setSize(RING / (height * 0.119)); // TransformControls は高さの 0.119 倍を基準にする
       Toon.size(height, this.reach || 1);
+      this.backs.setSize(this.canvas.width, this.canvas.height);
       this.shape();
       this.draw();
     }
 
     draw() {
       if (this.pending) return;
-      this.pending = requestAnimationFrame(() => { this.pending = 0; this.updateSheets(); this.renderer.render(this.stage, this.camera); });
+      this.pending = requestAnimationFrame(() => { this.pending = 0; this.render(); });
+    }
+
+    render() {
+      const { renderer, stage, camera, backs } = this;
+      this.updateSheets();
+      Toon.hide(null);
+      if (this.items.some(({ mesh, back }) => mesh.visible && back.visible)) {
+        camera.layers.set(BACKS);
+        renderer.setRenderTarget(backs);
+        renderer.render(stage, camera);
+        renderer.setRenderTarget(null);
+        camera.layers.set(0);
+        Toon.hide(backs.depthTexture);
+      }
+      renderer.render(stage, camera);
     }
   }
 
