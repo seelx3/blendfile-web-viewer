@@ -78,7 +78,7 @@ The image follows the model when you pan or zoom. It is hidden while you look fr
 ## Notes
 
 - This is an early version. It has been checked with files saved by Blender 2.80 to 5.3.
-- The Mirror, Armature, and Smooth by Angle modifiers are applied. Others, such as Subdivision Surface and Solidify, are not, and "Preserve Volume" and bone envelopes are ignored.
+- The Mirror, Armature, and Smooth by Angle modifiers are applied. Others, such as Subdivision Surface and Solidify, are not, and "Preserve Volume" and bone envelopes are ignored. Smooth by Angle uses the angles of the saved pose, so a few edges may be shaded differently from Blender after you bend a mesh a lot.
 - Materials are approximated from the shader nodes, so toon shaders and complex node setups look different from Blender.
 - Images in PSD, EXR, DDS, and TIFF format cannot be shown.
 - Constraints on objects, curves, text, hair, collection instances, and data linked from other `.blend` files are not supported.

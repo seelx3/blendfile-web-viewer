@@ -365,7 +365,10 @@
       this.gizmo.showXYZE = false; // 輪の内側は、視点の操作とボーンを選ぶのに使う
       stage.add(this.handle, this.gizmo.getHelper());
       this.gizmo.addEventListener('change', () => this.draw());
-      this.gizmo.addEventListener('dragging-changed', (event) => { this.controls.enabled = !event.value; });
+      this.gizmo.addEventListener('dragging-changed', (event) => {
+        // enabled を切ると指の位置を追わなくなり、2本目の指が触れたときに視点が飛ぶ
+        this.controls.enableRotate = this.controls.enablePan = this.controls.enableZoom = !event.value;
+      });
       this.gizmo.addEventListener('objectChange', () => {
         const turn = new THREE.Euler().setFromQuaternion(this.base.clone().invert().multiply(this.handle.quaternion), 'ZYX');
         this.onTurn?.(nearestTurn([turn.x, turn.y, turn.z].map((v) => (v * 180) / Math.PI), this.selected.bone.turn));

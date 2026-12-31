@@ -314,7 +314,7 @@ async function check(browser, name, options) {
 
   // 輪をドラッグすると、視点はそのままでボーンだけが回る
   await fit();
-  const ring = await spot('青'), rest = await frame();
+  const ring = await spot('青'), solid = await spot('橙'), rest = await frame();
   assert(ring.length > 20, '輪が出ていない');
   const [grab, drop] = [ring[ring.length >> 1], ring[0]];
   const touch = await context.newCDPSession(page);
@@ -334,6 +334,11 @@ async function check(browser, name, options) {
     assert.notEqual(await angle(2), 0);
     const [x, y] = drop;
     await send('touchStart', drop, [x + 40, y]);
+    assert.equal(await angle(2), 0);
+    await send('touchMove', [x - 1, y], [x + 41, y]); // 広げたのは2画素なので、見た目は5%ほどしか変わらない
+    const extent = (all) => { const xs = all.map((p) => p[0]), low = Math.min(...xs), high = Math.max(...xs); return [high - low, (low + high) / 2, all[all.length >> 1][1]]; };
+    const was = extent(solid), now = extent(await spot('橙'));
+    assert(now.every((v, i) => Math.abs(v - was[i]) <= 6), `2本目の指で視点が飛んだ(幅、位置): ${was} → ${now}`);
     for (const d of [20, 40, 60]) await send('touchMove', [x - d, y], [x + 40 + d, y]);
     await send('touchEnd');
     assert.equal(await angle(2), 0, '2本指の操作でボーンが回った');
@@ -342,6 +347,8 @@ async function check(browser, name, options) {
     assert.equal(await shown(), 'false');
     await tab('pose');
     await bone('手').click();
+    await page.click('#pose [data-cmd=bones]'); // 自分で隠したら、パネルを閉じて開き直しても隠れたまま
+    for (let i = 0; i < 2; i++) { await page.click('#tabs [data-tab=pose]'); assert.equal(await shown(), 'false'); }
   } else await page.click('#pose [data-cmd=bones]');
   await page.fill('#searchBones', '腕');
   assert.equal(await page.locator('#bones button').count(), 2);

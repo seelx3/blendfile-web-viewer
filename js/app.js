@@ -165,12 +165,13 @@
 
   /** 開いているタブを押すとパネルを閉じて、モデルを大きく見せる。 */
   function openTab(name) {
-    if (name === page || !pressed('panel')) flip('panel');
+    const moved = name !== page;
+    if (!moved || !pressed('panel')) flip('panel');
     page = name;
     refresh();
     $('#panel').scrollTop = 0;
     // ポーズの欄にいる間だけボーンを見せる。自分で切り替えたときは、そのままにする
-    if (name === 'pose' && !view.showBones) { showBones(true); lent = true; }
+    if (moved && name === 'pose' && !view.showBones) { showBones(true); lent = true; }
     else if (name !== 'pose' && lent) showBones(false);
   }
 
