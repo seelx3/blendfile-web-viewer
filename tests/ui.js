@@ -51,6 +51,28 @@ async function check(browser, name, options) {
   // 面の裏側は、はじめは隠れている
   assert.equal(await page.getAttribute('[data-cmd=backs]', 'aria-pressed'), 'true');
 
+  // 切り替えのボタンは、押した指やマウスが載ったままでも、オンとオフで見た目が違う。スマホでは、押した跡も残らない
+  const look = (node) => node.evaluate((e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.boxShadow].join(' '); });
+  await tab('pose');
+  await page.evaluate(() => { document.querySelector('#pose').open = true; });
+  if (name === 'phone') await page.click('[data-cmd=menu]');
+  const toggles = ['#bar [data-cmd=wireframe]', '#bar [data-cmd=backs]', '#bar [data-cmd=bones]', '#bar [data-cmd=grid]', '#views [data-cmd=ortho]', '#pose [data-cmd=bones]'];
+  for (const id of toggles) {
+    const node = page.locator(id), looks = {};
+    for (let i = 0; i < 2; i++) {
+      await node.click();
+      const on = await node.getAttribute('aria-pressed');
+      looks[on] = await look(node);
+      if (name === 'phone') {
+        await page.mouse.move(0, 0);
+        assert.equal(looks[on], await look(node), `押した跡が残っている: ${id}`);
+      }
+    }
+    assert(looks.true && looks.false && looks.true !== looks.false, `オンとオフの見た目が同じ: ${id}`);
+  }
+  if (name === 'phone') assert.equal(await page.locator('[data-cmd=menu]').getAttribute('aria-expanded'), 'false');
+  await tab('adjust');
+
   // 連動。4つのメッシュの「目_大きさ」が1本になる
   assert.deepEqual(await page.locator('#sliders .key span').allTextContents(), ['目_大きさ', '頬_幅', '口_開き', 'まつげ_長さ']);
   await tab('adjust');

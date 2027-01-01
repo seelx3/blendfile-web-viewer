@@ -10,7 +10,8 @@ input, textarea, #message p, dialog { -webkit-user-select: text; user-select: te
 @media (pointer: fine) { #panel { -webkit-user-select: text; user-select: text; } }
 
 button { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 5px; padding: 5px 10px; white-space: nowrap; cursor: pointer; }
-button:hover:not(:disabled) { background: #474747; }
+/* 指で触った後は :hover が残り、選択中の色と紛れるので、マウスのときだけにする。:where は、選択中の色などに勝たせないため */
+@media (hover: hover) and (pointer: fine) { button:where(:hover:not(:disabled)) { background: #474747; } }
 button:disabled { color: #7d7d7d; cursor: default; }
 button[aria-pressed=true] { background: #565656; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -26,7 +27,7 @@ select, input[type=search], input[type=text], input[type=number] { background: #
 /* 今の言語を明るい面で示す2択のスイッチ */
 #language { display: flex; gap: 2px; margin-left: 8px; padding: 2px; background: #222; border-radius: 7px; }
 #language button { padding: 2px 9px; font-size: 13px; color: var(--dim); }
-#language button:hover { background: #3a3a3a; color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { #language button:hover { background: #3a3a3a; color: var(--ink); } }
 #language button[aria-pressed=true] { background: #565656; color: var(--ink); cursor: default; }
 
 #work { flex: 1; min-height: 0; display: flex; }
@@ -36,7 +37,6 @@ body.dropping #stage { box-shadow: inset 0 0 0 3px var(--accent); }
 body.dropping #canvas { opacity: .6; }
 
 #views { position: absolute; top: 8px; left: 8px; display: flex; gap: 2px; padding: 2px; background: #333c; border-radius: 7px; }
-#panel [data-sheet][aria-pressed=true] { outline: 1px solid var(--accent); }
 
 #panel { width: 300px; overflow-y: auto; padding: 8px 14px 24px; background: var(--panel); border-left: 1px solid var(--line); }
 #panel p, #panel ul { margin: 0; }
@@ -50,7 +50,8 @@ body.dropping #canvas { opacity: .6; }
 #notices li { padding: 4px 0; font-size: 13px; }
 #panel .tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; }
 #panel .tools button { flex: 1 0 auto; padding-inline: 8px; background: #474747; }
-#panel .tools button:hover { background: #565656; }
+@media (hover: hover) and (pointer: fine) { #panel .tools button:hover { background: #565656; } }
+#panel .tools button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--accent); } /* 地の色が明るいので、枠で示す */
 #panel .check { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; cursor: pointer; }
 #candidates { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 #candidates button { max-width: 100%; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; text-overflow: ellipsis; }
