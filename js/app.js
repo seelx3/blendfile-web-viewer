@@ -192,6 +192,14 @@
     else { $('#pose').open = true; $('#pose').scrollIntoView({ block: 'start' }); }
   }
 
+  /** 貼り付けた下絵を調整できるよう、その欄を見せる。 */
+  function revealReference() {
+    if (narrow.matches) { if (page !== 'reference' || !pressed('panel')) openTab('reference'); return; }
+    if (!pressed('panel')) commands.panel();
+    $('#reference').open = true;
+    $('#reference').scrollIntoView({ block: 'nearest' });
+  }
+
   /** 縦長の画面では見出しを出さないので、折りたたんだ欄も開いておく。 */
   function unfold() { if (narrow.matches) for (const section of document.querySelectorAll('#panel details')) section.open = true; }
 
@@ -205,7 +213,7 @@
   const pose = new Pose({ view, repose, showBones: () => { if (!view.showBones) showBones(true); }, reveal: revealPose });
 
   const shading = new Shading({ view });
-  const reference = new Reference({ view, say });
+  const reference = new Reference({ view, say, tell });
   function showViews() {
     document.querySelector('[data-cmd=ortho]').setAttribute('aria-pressed', String(view.isOrthographic));
     reference.show();
@@ -269,6 +277,16 @@
     if (event.key === '?') commands.help();
     const cmd = { f: 'fit', w: 'wireframe', c: 'backs', b: 'bones', g: 'grid', p: 'panel', 1: 'front', 3: 'side', 5: 'ortho' }[event.key.toLowerCase()];
     if (cmd && scene) commands[cmd]();
+  });
+
+  // 画像の貼り付け(Ctrl+V)は下絵にする。入力欄では、文字もコピーされていれば文字を優先する
+  addEventListener('paste', async (event) => {
+    if (!scene || $('dialog[open]') || !$('#busy').hidden) return;
+    const file = [...event.clipboardData.files].find((f) => f.type.startsWith('image/'));
+    if (!file || (event.target.matches?.('input') && event.clipboardData.types.includes('text/plain'))) return;
+    event.preventDefault();
+    await reference.load(file, t('pasted image'));
+    revealReference();
   });
 
   addEventListener('dragover', (event) => { event.preventDefault(); document.body.classList.add('dropping'); });

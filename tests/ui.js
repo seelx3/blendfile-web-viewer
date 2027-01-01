@@ -329,6 +329,39 @@ async function check(browser, name, options) {
     assert.equal(await color(-40, 20), '緑', side);
     await field('y', '0');
   }
+  // 貼り付け。コピーした画像を、ボタンとキーで下絵にする
+  const copy = (type, text) => page.evaluate(async ([kind, data]) => {
+    const bytes = kind === 'text/plain' ? data : Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: kind });
+    await navigator.clipboard.write([new ClipboardItem({ [kind]: blob })]);
+  }, [type, text]);
+  await page.click('#removeSheet');
+  await copy('text/plain', 'x');
+  await page.click('#pasteSheet');
+  await page.waitForSelector('#message:not([hidden])');
+  assert.match(await message(), /コピーした画像が見つかりません/);
+  await page.click('#dismiss');
+  assert(await page.locator('#sheetTools').isHidden());
+  await page.evaluate(() => { const { clipboard } = navigator; clipboard.read = async () => { delete clipboard.read; throw new DOMException('', 'NotAllowedError'); }; }); // Safariで「ペースト」の外を押したとき
+  await page.click('#pasteSheet');
+  await page.waitForSelector('#message:not([hidden])');
+  assert.match(await message(), /貼り付けませんでした/);
+  await page.click('#dismiss');
+  await copy('image/png', picture.toString('base64'));
+  await page.click('#pasteSheet');
+  await page.waitForSelector('#sheetTools:not([hidden])');
+  await shot('reference-paste');
+  await field('opacity', '100');
+  assert.equal(await corners(), '緑赤赤', '貼り付けた画像が下絵になっていない');
+  await page.click('#removeSheet');
+  if (name === 'phone') await tab('adjust');
+  else await page.click('[data-cmd=panel]');
+  await page.focus('#canvas');
+  await page.keyboard.press('Control+V');
+  await page.locator('#sheetTools').waitFor(); // 下絵の欄も開く
+  await field('opacity', '100');
+  assert.equal(await corners(), '緑赤赤', 'キーで貼り付けた画像が下絵になっていない');
+
   await field('opacity', '0');
   await same(bare, '下絵が無いときと同じにならない');
   await field('opacity', '100');

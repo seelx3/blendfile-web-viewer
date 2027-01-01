@@ -85,6 +85,8 @@ The light moves with the camera. Outlines are not drawn for materials that are t
 
 Under "Reference images", choose an image for the front or for the side. The view switches to the orthographic view from that direction, and the image is laid over the model. You can adjust its opacity, size, and position, and flip it if it faces the other way. "Fit to the current view" places it again in the middle of what you see, so zoom in on the face first if the drawing shows only the face.
 
+You can also copy an image in another app and press "Paste an image". On an iPad or iPhone, a small "Paste" button appears; tap it to continue. With a keyboard, Ctrl+V (⌘V on a Mac or iPad) does the same.
+
 The image follows the model when you pan or zoom. It is hidden while you look from any other direction or in the perspective view; press "Front" or "Side" to bring it back. Reference images are not saved, so choose them again after you reload the page.
 
 ## Notes

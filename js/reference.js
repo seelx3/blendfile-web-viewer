@@ -1,7 +1,8 @@
 /*
  * 下絵。正面用と横用の画像を、モデルに半透明で重ねる。描くのは view.js の sheets。
  *
- *   const reference = new Reference({ view, say })
+ *   const reference = new Reference({ view, say, tell })
+ *   reference.load(file)   // 選んでいる側(正面用か横用)の下絵にする
  *   reference.show()   // 視点や表示言語が変わったとき
  */
 (function (root) {
@@ -13,8 +14,8 @@
   const FIELDS = ['opacity', 'size', 'x', 'y'];
 
   class Reference {
-    constructor({ view, say }) {
-      Object.assign(this, { view, say, side: 'front' });
+    constructor({ view, say, tell }) {
+      Object.assign(this, { view, say, tell, side: 'front' });
       for (const button of document.querySelectorAll('[data-sheet]')) button.addEventListener('click', () => this.select(button.dataset.sheet));
       $('#pickSheet').addEventListener('click', () => $('#sheetFile').click());
       $('#sheetFile').addEventListener('change', (event) => {
@@ -22,6 +23,8 @@
         event.target.value = '';
         if (file) this.load(file);
       });
+      $('#pasteSheet').hidden = !navigator.clipboard?.read; // http: では使えない
+      $('#pasteSheet').addEventListener('click', () => this.paste());
       for (const field of FIELDS) {
         for (const input of document.querySelectorAll(`[data-field=${field}] input`)) {
           input.addEventListener(input.type === 'range' ? 'input' : 'change', () => {
@@ -54,7 +57,27 @@
       this.show();
     }
 
-    async load(file) {
+    /**
+     * コピーした画像を読む。iPadとiPhoneには貼り付けのキーが無いので、ボタンから呼ぶ。
+     * Safariは押した直後にしか読ませず、「ペースト」の確認を出す。確認の外を押すと NotAllowedError になる。
+     */
+    async paste() {
+      let blob = null;
+      try {
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find((name) => name.startsWith('image/'));
+          if (type) { blob = await item.getType(type); break; }
+        }
+      } catch (e) {
+        if (e.name === 'NotAllowedError') this.tell('The image was not pasted. If the browser asks, choose "Paste" or "Allow".');
+        else this.say('Could not read the copied image. Save it as a file, then use "Choose an image".');
+        return;
+      }
+      if (blob) await this.load(blob, t('pasted image'));
+      else this.tell('No copied image was found. Copy the image itself, then try again.');
+    }
+
+    async load(file, name = file.name) {
       const { side } = this, url = URL.createObjectURL(file);
       try {
         const picture = new Image();
@@ -67,7 +90,7 @@
         this.look();
         this.view.setSheet(side, canvas);
       } catch (e) {
-        this.say('Could not read the image "{0}".', file.name);
+        this.say('Could not read the image "{0}".', name);
       } finally {
         URL.revokeObjectURL(url);
       }
