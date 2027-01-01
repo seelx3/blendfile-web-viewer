@@ -221,7 +221,11 @@
   const commands = {
     open: () => $('#picker').click(),
     addTextures: () => $('#pictures').click(),
-    wireframe: () => { view.wireframe = flip('wireframe'); view.applyMaterials(); },
+    wireframe: () => {
+      const select = $('#wireframe');
+      select.selectedIndex = (select.selectedIndex + 1) % select.length;
+      select.dispatchEvent(new Event('change'));
+    },
     backs: () => { view.hideBacks = flip('backs'); view.applyMaterials(); },
     bones: () => {
       showBones(!view.showBones);
@@ -253,6 +257,7 @@
     });
   }
   $('#mode').addEventListener('change', (event) => { view.mode = event.target.value; view.applyMaterials(); shading.show(); });
+  $('#wireframe').addEventListener('change', (event) => { view.wireframe = event.target.value; view.applyMaterials(); });
   $('#dismiss').addEventListener('click', () => say(null));
   for (const node of document.querySelectorAll('[data-language]')) node.addEventListener('click', () => { I18n.set(node.dataset.language); refresh(); });
 

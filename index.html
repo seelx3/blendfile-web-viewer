@@ -28,7 +28,13 @@
       <option value="clay">Shape only</option>
     </select>
   </label>
-  <button data-cmd="wireframe" title="W" aria-pressed="false" data-needs="scene">Wireframe</button>
+  <label title="W" data-needs="scene">Wireframe
+    <select id="wireframe">
+      <option value="none">None</option>
+      <option value="over">Overlay</option>
+      <option value="only">Lines only</option>
+    </select>
+  </label>
   <button data-cmd="backs" title="C" aria-pressed="true" data-needs="scene">Hide back faces</button>
   <button data-cmd="bones" title="B" aria-pressed="false" data-needs="scene">Bones</button>
   <button data-cmd="grid" title="G" aria-pressed="true" data-needs="scene">Grid</button>
@@ -140,7 +146,8 @@
     <dt>Drag with the right button, or with two fingers</dt><dd>Pan the view</dd>
     <dt>Click or tap a bone</dt><dd>Select it, while the bones are shown. Drag its rings to rotate it</dd>
     <dt>F</dt><dd>Fit everything in view, from the front</dd>
-    <dt>W / B / G</dt><dd>Show or hide the wireframe / bones / grid</dd>
+    <dt>W</dt><dd>Switch the wireframe: none, over the faces, lines only</dd>
+    <dt>B / G</dt><dd>Show or hide the bones / grid</dd>
     <dt>C</dt><dd>Show or hide the back side of faces (some materials always hide it, as set in Blender)</dd>
     <dt>1 / 3 / 5</dt><dd>View from the front / from the side / switch the orthographic view</dd>
     <dt>P</dt><dd>Show or hide the details panel</dd>
@@ -182,6 +189,7 @@
 <script src="js/mesh.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/toon.js"></script>
+<script src="js/wire.js"></script>
 <script src="js/view.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/slider.js"></script>
