@@ -56,7 +56,7 @@ async function check(browser, name, options) {
   await tab('pose');
   await page.evaluate(() => { document.querySelector('#pose').open = true; });
   if (name === 'phone') await page.click('[data-cmd=menu]');
-  const toggles = ['#bar [data-cmd=wireframe]', '#bar [data-cmd=backs]', '#bar [data-cmd=bones]', '#bar [data-cmd=grid]', '#views [data-cmd=ortho]', '#pose [data-cmd=bones]'];
+  const toggles = ['#bar [data-cmd=backs]', '#bar [data-cmd=bones]', '#bar [data-cmd=grid]', '#views [data-cmd=ortho]', '#pose [data-cmd=bones]'];
   for (const id of toggles) {
     const node = page.locator(id), looks = {};
     for (let i = 0; i < 2; i++) {
@@ -201,9 +201,7 @@ async function check(browser, name, options) {
     await page.click('#tabs [data-tab=adjust]');
     assert(await page.locator('#panel').isVisible());
     await page.click('[data-cmd=menu]');
-    await page.click('[data-cmd=wireframe]');
     await shot('menu');
-    await page.click('[data-cmd=wireframe]');
     await page.mouse.click(100, 400);
     assert(await page.locator('#more').isHidden());
   }
@@ -215,6 +213,30 @@ async function check(browser, name, options) {
   const opened = await frame();
   await fit();
   await same(opened, '開いたときの大きさが、画面の配置に合っていない');
+
+  // ワイヤーフレーム。どの表示にも重なり、Wキーで なし → 面に重ねる → 線だけ の順に切り替わる
+  await fit();
+  const noWire = await frame();
+  await page.locator('#canvas').focus();
+  const wire = [];
+  for (const expected of ['over', 'only', 'none']) {
+    await page.keyboard.press('w');
+    assert.equal(await page.locator('#wireframe').inputValue(), expected);
+    wire.push(await frame());
+    if (expected !== 'none') await shot(`wire-${expected}`);
+  }
+  assert(wire[2] === noWire && new Set(wire).size === 3, 'ワイヤーフレームの切り替えが、表示に出ない');
+  // 画面の狭いスマホでは欄がメニューの中にあるので、値を直接変える
+  const pick = (id, value) => page.locator(id).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('change')); }, value);
+  for (const mode of ['toon', 'texture', 'clay', 'lit']) {
+    await pick('#mode', mode);
+    const plain = await frame();
+    await pick('#wireframe', 'over');
+    assert.notEqual(await frame(), plain, `線が重なっていない: ${mode}`);
+    await shot(`wire-${mode}`);
+    await pick('#wireframe', 'none');
+    await same(plain, `線を消しても戻らない: ${mode}`);
+  }
 
   // 視点と平行投影。向きだけが変わり、押し直せば同じ表示に戻る
   await fit();

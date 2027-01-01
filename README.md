@@ -20,7 +20,8 @@ Preview Blender `.blend` files in your browser, without installing Blender. It i
 - View from the front, side, or diagonal, with an orthographic view
 - Lay your own front and side drawings over the model as reference images
 - Copy or save the shape key values as JSON, and load them again
-- Show or hide objects, back faces, bones, the wireframe, and the grid
+- See the triangles as a wireframe over the faces, or as lines only
+- Show or hide objects, back faces, bones, and the grid
 - List what could not be reproduced for each file
 - Install it as an app and use it offline
 - English and Japanese interface (English by default; switch with "EN / 日本語" at the top right, and your browser remembers the choice)
@@ -99,7 +100,7 @@ The image follows the model when you pan or zoom. It is hidden while you look fr
 
 ## Development
 
-`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/toon.js` has the shaders for the toon display, and `js/shading.js` its settings. `js/reference.js` is the interface for reference images, and `js/pose.js` for moving bones. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
+`js/blend.js` reads the file container, `js/mesh.js` and `js/scene.js` turn its contents into shapes and materials, and `js/view.js` draws them. `js/toon.js` has the shaders for the toon display, and `js/shading.js` its settings. `js/wire.js` has the shader for the wireframe over the faces. `js/reference.js` is the interface for reference images, and `js/pose.js` for moving bones. `js/keys.js` groups shape keys and reads and writes their values, and `js/adjust.js` and `js/candidates.js` are the interface for them.
 
 - `python tests/compare.py <file or folder>` compares vertex positions and normals with Blender's own results. Add `--pose` to compare them after rotating the bones. It needs Node.js and the `bpy` package.
 - `node tests/toon.js` checks the direction of the outlines where vertices overlap, such as seams and closed lips.

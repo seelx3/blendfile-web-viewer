@@ -73,7 +73,7 @@
       this.grid = null;
       this.showGrid = true;
       this.showBones = false;
-      this.wireframe = false;
+      this.wireframe = 'none'; // 'none' | 'over'(面に重ねる) | 'only'(線だけ)
       this.hideBacks = true; // true なら、すべてのマテリアルで面の裏側を描かない
       this.mode = 'lit'; // 'lit' | 'toon' | 'texture' | 'clay'
       this.outline = false; // トゥーン表示で、輪郭線を付けるか
@@ -207,7 +207,7 @@
     /** 輪郭線を出すか決め、押し出す向きを今の形に合わせる。隠れている間は計算しない。 */
     placeLine(item) {
       const { mesh, line, back } = item, { geometry } = mesh;
-      line.visible = this.mode === 'toon' && this.outline && !this.wireframe;
+      line.visible = this.mode === 'toon' && this.outline && this.wireframe !== 'only';
       back.visible = line.visible && back.material.some(Boolean);
       if (!line.visible || !mesh.visible || item.stale || !item.bent) return;
       const { array } = geometry.attributes.position, { shape } = item.object;
@@ -231,7 +231,7 @@
       // 光を受けないマテリアルも、トゥーン表示では影を付ける。Blender でのトゥーンの見た目は、発光で作ることが多い
       const lit = toon || (this.mode !== 'texture' && !(source?.unlit && !plain));
       const material = lit ? new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }) : new THREE.MeshBasicMaterial();
-      material.wireframe = this.wireframe;
+      material.wireframe = this.wireframe === 'only';
       material.side = this.hideBacks || source?.culled ? THREE.FrontSide : THREE.DoubleSide;
       if (plain) material.color.setRGB(0.6, 0.6, 0.6);
       else {
@@ -257,6 +257,7 @@
         }
       }
       if (toon) Toon.shade(material);
+      if (this.wireframe === 'over') Wire.draw(material);
       this.materials.set(source, material);
       return material;
     }
@@ -591,6 +592,7 @@
       const { clientWidth: width, clientHeight: height } = this.canvas;
       if (!width || !height) return;
       this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      Wire.size(this.renderer.getPixelRatio());
       this.renderer.setSize(width, height, false);
       this.gizmo.setSize(RING / (height * 0.119)); // TransformControls は高さの 0.119 倍を基準にする
       Toon.size(height, this.reach || 1);
